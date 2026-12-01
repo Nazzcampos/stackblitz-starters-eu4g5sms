@@ -25,14 +25,15 @@
   .bt small{display:block;font-size:10.5px;color:var(--gris);letter-spacing:.4px}
   .menuh{display:flex;align-items:center;justify-content:space-between;color:var(--gris);font-size:11px;letter-spacing:1.2px;font-weight:600;margin:0 4px 8px}
   .menuh button{background:none;border:none;color:var(--gris);padding:4px}
-  .tabs{display:flex;flex-direction:column;gap:4px}
+  .tabs{display:flex;flex-direction:column;gap:4px;flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde) transparent}
   .tab{display:flex;align-items:center;gap:12px;text-align:left;background:transparent;border:1px solid transparent;color:#B7C4DE;padding:10px 12px;border-radius:12px;cursor:pointer;font:inherit;font-weight:500;white-space:nowrap}
   .tab:hover{background:var(--panel2);filter:none}
   .tab.on{background:var(--afh);border-color:rgba(40,123,255,.45);color:#fff}
   .tab.on svg{color:var(--azul2)}
   .app.min .tab span,.app.min .bt,.app.min .menuh span,.app.min .camion{display:none}
   .app.min .menuh{justify-content:center}
-  .camion{margin-top:auto;opacity:.9;padding-top:16px}
+  .camion{flex:none;margin-top:auto;opacity:.9;padding-top:16px}
+  @media(max-height:900px){.camion{display:none}}
   .camion img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--borde)}
   .col{flex:1;min-width:0}
   .topbar{display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:14px 26px 0;flex-wrap:wrap}
