@@ -1254,7 +1254,7 @@ app.post('/api/seguimiento-clientes/deposito/importar', controlEncargado, async 
                 ON CONFLICT (fecha, bodeguista) DO UPDATE SET minutos=$3, importado=now()`, [fecha, b, min]);
             n++; if (!desde || fecha < desde) desde = fecha; if (!hasta || fecha > hasta) hasta = fecha;
         }
-        cacheDeposito.clear();
+        cacheDeposito.clear(); cacheEvo.clear();
         res.json({ ok: true, cargados: n, desde, hasta, ignorados: [...ignorados] });
     } catch (err) {
         console.error('❌ [clientes] Importar minutos Gescom:', err.message);
@@ -1275,7 +1275,7 @@ app.post('/api/seguimiento-clientes/deposito/error-excluir', controlEncargado, a
         } else {
             await db.query(`DELETE FROM deposito_error_excluir WHERE linea = $1`, [linea]);
         }
-        cacheDeposito.clear();
+        cacheDeposito.clear(); cacheEvo.clear();
         res.json({ ok: true });
     } catch (err) {
         console.error('❌ [clientes] Excluir error depósito:', err.message);
@@ -1314,7 +1314,7 @@ app.post('/api/seguimiento-clientes/deposito/minutos', controlEncargado, async (
                 }
             }
         }
-        cacheDeposito.clear();
+        cacheDeposito.clear(); cacheEvo.clear();
         res.json({ ok: true });
     } catch (err) {
         console.error('❌ [clientes] Minutos depósito:', err.message);
