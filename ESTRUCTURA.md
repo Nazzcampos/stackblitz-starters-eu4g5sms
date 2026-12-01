@@ -89,3 +89,10 @@ Lista de faltantes: filtros por vendedor y día de visita (Lu a Vi), agrupada po
 - Los cambios se guardan en `clientes_frecuencia` (vendedor, cliente, zona, frecuencia, fecha, día); Gescom no se modifica.
 - El Excel del supervisor trae la hoja `asignacion` (mismas 15 columnas que ruta-preventa, solo clientes cambiados) y una hoja "Resumen de cambios".
 - `server/xlsx.js`: ahora soporta celdas booleanas y estilo de fecha (`ESTILO.fecha`).
+
+## Portada y cuentas de usuario (/gestion)
+- `gestion.html` abre con una portada (`#inicio`, ids `in*`) con botón "Iniciar sesión"; el login es usuario + contraseña (`#login`). Cambio de contraseña obligatorio en el primer ingreso o después de un reseteo (`#claveModal`).
+- Server (`server/rutas/clientes.js`, sección CUENTAS): tabla `gestion_usuarios` (scrypt), token firmado `x-token` (12 h) que un middleware `/api` traduce a los encabezados viejos (x-pin, x-sup, x-vendedor…), así todas las rutas siguen igual.
+- Rutas: `POST /api/gestion/login`, `GET /api/gestion/yo`, `POST /api/gestion/clave`, y solo administrador: `GET/POST /api/gestion/usuarios`, `PUT /api/gestion/usuarios/:id`, `POST /api/gestion/usuarios/:id/clave`.
+- Roles: administrador (ve todo + pestaña Usuarios), supervisor, administracion, encargado, bodeguista, vendedor (atado a su código de vendedor).
+- Variables en Render: `ADMIN_USUARIO` / `ADMIN_CLAVE` (primer administrador, por defecto admin / 1234), `SESION_SECRET` (opcional, recomendado), `SOLO_CUENTAS=1` (apaga los códigos viejos 5940/1234 una vez cargados los usuarios).

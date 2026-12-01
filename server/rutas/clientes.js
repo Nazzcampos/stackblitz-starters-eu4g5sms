@@ -54,6 +54,7 @@ const codigosVendedores = () => String(process.env.VENDEDORES_CODIGOS || '21,22,
 const sinCeros = c => String(c == null ? '' : c).trim().replace(/^0+(?=\d)/, '');
 
 function controlPin(req, res, next) {
+    if (process.env.SOLO_CUENTAS === '1' && !req.sesionOk) return res.status(401).json({ error: 'Iniciá sesión con tu usuario' });
     if (String(req.get('x-pin') || '').trim() !== leerPin()) return res.status(401).json({ error: 'PIN incorrecto' });
     next();
 }
@@ -91,6 +92,190 @@ function controlVendedor(req, res, next) {
         next();
     });
 }
+
+// =====================================================================
+//  CUENTAS DE USUARIO (Gestión): cada persona entra con su usuario y contraseña. Roles: administrador, supervisor,
+//  administracion, encargado, bodeguista y vendedor (este último queda atado a su código de vendedor de Gescom).
+//  La sesión es un token firmado (x-token, 12 h). El servidor lo traduce a los mismos encabezados que usaban los códigos
+//  viejos, así que todas las rutas siguen funcionando igual. Con SOLO_CUENTAS=1 en Render se apagan los códigos viejos (5940, 1234).
+//  El primer administrador se crea solo: ADMIN_USUARIO (por defecto "admin") y ADMIN_CLAVE (por defecto "1234"), con cambio obligatorio.
+// =====================================================================
+const crypto = require('crypto');
+const ROLES_CUENTA = ['administrador', 'supervisor', 'administracion', 'encargado', 'bodeguista', 'vendedor'];
+const SESION_HORAS = 12;
+const secretoSesion = () => process.env.SESION_SECRET || crypto.createHash('sha256').update('beniq-gestion|' + leerPin() + '|' + (process.env.DATABASE_URL || '')).digest('hex');
+function firmarToken(p) {
+    const b = Buffer.from(JSON.stringify(p)).toString('base64url');
+    return b + '.' + crypto.createHmac('sha256', secretoSesion()).update(b).digest('base64url');
+}
+function leerToken(t) {
+    const [b, s] = String(t || '').split('.');
+    if (!b || !s) return null;
+    const esp = crypto.createHmac('sha256', secretoSesion()).update(b).digest('base64url');
+    if (s.length !== esp.length || !crypto.timingSafeEqual(Buffer.from(s), Buffer.from(esp))) return null;
+    try { const p = JSON.parse(Buffer.from(b, 'base64url').toString('utf8')); return p.exp > Date.now() ? p : null; } catch (e) { return null; }
+}
+function hashClave(clave) {
+    const sal = crypto.randomBytes(16).toString('hex');
+    return 'scrypt$' + sal + '$' + crypto.scryptSync(String(clave), sal, 32).toString('hex');
+}
+function clavesIguales(clave, guardada) {
+    const [tipo, sal, h] = String(guardada || '').split('$');
+    if (tipo !== 'scrypt' || !sal || !h) return false;
+    const x = crypto.scryptSync(String(clave), sal, 32);
+    const y = Buffer.from(h, 'hex');
+    return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
+let tablaCuentasLista = false;
+async function asegurarTablaCuentas() {
+    if (!db) throw new Error('La base propia (Supabase) no está configurada.');
+    if (tablaCuentasLista) return;
+    await db.query(`CREATE TABLE IF NOT EXISTS gestion_usuarios (
+        id serial PRIMARY KEY, usuario text NOT NULL UNIQUE, nombre text NOT NULL, rol text NOT NULL,
+        codigo_vendedor text, clave_hash text NOT NULL, activo boolean NOT NULL DEFAULT true,
+        debe_cambiar boolean NOT NULL DEFAULT true, version int NOT NULL DEFAULT 1,
+        creado timestamptz NOT NULL DEFAULT now(), ultimo_acceso timestamptz)`);
+    const n = (await db.query(`SELECT COUNT(*)::int AS n FROM gestion_usuarios`)).rows[0].n;
+    if (!n) {
+        await db.query(`INSERT INTO gestion_usuarios (usuario, nombre, rol, clave_hash, debe_cambiar) VALUES ($1, 'Administrador', 'administrador', $2, true)`,
+            [String(process.env.ADMIN_USUARIO || 'admin').trim().toLowerCase(), hashClave(process.env.ADMIN_CLAVE || '1234')]);
+        console.log('👤 [clientes] Se creó el administrador inicial (cambio de contraseña obligatorio en el primer ingreso)');
+    }
+    tablaCuentasLista = true;
+}
+const perfilDe = u => ({ id: u.id, usuario: u.usuario, nombre: u.nombre, rol: u.rol, codigo: u.codigo_vendedor || '', debe_cambiar: !!u.debe_cambiar });
+const cacheCuentas = new Map(); // id -> { t, u }
+async function cuentaPorId(id) {
+    const c = cacheCuentas.get(id);
+    if (c && Date.now() - c.t < 20000) return c.u;
+    await asegurarTablaCuentas();
+    const u = (await db.query(`SELECT * FROM gestion_usuarios WHERE id = $1`, [id])).rows[0] || null;
+    cacheCuentas.set(id, { t: Date.now(), u });
+    return u;
+}
+
+// Traduce el token a los encabezados de siempre (x-pin, x-sup, x-vendedor...) para que controlPin, controlSupervisor, etc. lo acepten
+app.use('/api', async (req, res, next) => {
+    const t = req.get('x-token');
+    if (!t) return next();
+    try {
+        const p = leerToken(t);
+        const u = p ? await cuentaPorId(p.u) : null;
+        if (!u || !u.activo || u.version !== p.v) return res.status(401).json({ error: 'Tu sesión venció. Volvé a iniciar sesión.' });
+        req.sesionOk = true; req.cuenta = u;
+        const h = req.headers;
+        h['x-pin'] = leerPin();
+        if (u.rol === 'administrador') { h['x-sup'] = leerPinSupervisor(); h['x-enc'] = leerPinEncargado(); h['x-bod'] = leerPinBodeguista(); h['x-adm'] = leerPinAdm(); }
+        else if (u.rol === 'supervisor') h['x-sup'] = leerPinSupervisor();
+        else if (u.rol === 'encargado') h['x-enc'] = leerPinEncargado();
+        else if (u.rol === 'bodeguista') h['x-bod'] = leerPinBodeguista();
+        else if (u.rol === 'administracion') h['x-adm'] = leerPinAdm();
+        else if (u.rol === 'vendedor') h['x-vendedor'] = u.codigo_vendedor || '';
+        next();
+    } catch (err) { res.status(500).json({ error: err.message }); }
+});
+function controlAdminSistema(req, res, next) {
+    if (!req.cuenta || req.cuenta.rol !== 'administrador') return res.status(403).json({ error: 'Solo el administrador puede hacer esto' });
+    next();
+}
+function requiereSesion(req, res, next) { return req.sesionOk ? next() : res.status(401).json({ error: 'Iniciá sesión' }); }
+
+const intentos = new Map(); // ip|usuario -> { n, hasta }
+app.post('/api/gestion/login', async (req, res) => {
+    try {
+        const usuario = String((req.body || {}).usuario || '').trim().toLowerCase().slice(0, 60);
+        const clave = String((req.body || {}).clave || '').slice(0, 200);
+        if (!usuario || !clave) return res.status(400).json({ error: 'Completá usuario y contraseña' });
+        const k = req.ip + '|' + usuario, i = intentos.get(k);
+        if (i && i.n >= 8 && Date.now() < i.hasta) return res.status(429).json({ error: 'Demasiados intentos. Probá de nuevo en unos minutos.' });
+        await asegurarTablaCuentas();
+        const u = (await db.query(`SELECT * FROM gestion_usuarios WHERE usuario = $1`, [usuario])).rows[0];
+        if (!u || !u.activo || !clavesIguales(clave, u.clave_hash)) {
+            intentos.set(k, { n: ((i && Date.now() < i.hasta ? i.n : 0) + 1), hasta: Date.now() + 10 * 60 * 1000 });
+            return res.status(401).json({ error: 'Usuario o contraseña incorrectos' });
+        }
+        intentos.delete(k);
+        if (u.rol === 'vendedor' && !codigosVendedores().some(c => sinCeros(c) === sinCeros(u.codigo_vendedor))) return res.status(403).json({ error: 'Tu usuario no tiene un código de vendedor válido. Avisá al administrador.' });
+        await db.query(`UPDATE gestion_usuarios SET ultimo_acceso = now() WHERE id = $1`, [u.id]);
+        res.json({ token: firmarToken({ u: u.id, v: u.version, exp: Date.now() + SESION_HORAS * 3600 * 1000 }), perfil: perfilDe(u) });
+    } catch (err) {
+        console.error('❌ [clientes] Login:', err.message);
+        res.status(500).json({ error: 'No se pudo iniciar sesión: ' + err.message });
+    }
+});
+app.get('/api/gestion/yo', requiereSesion, (req, res) => res.json({ perfil: perfilDe(req.cuenta) }));
+app.post('/api/gestion/clave', requiereSesion, async (req, res) => {
+    try {
+        const b = req.body || {};
+        if (!clavesIguales(String(b.actual || ''), req.cuenta.clave_hash)) return res.status(400).json({ error: 'La contraseña actual no es correcta' });
+        const nueva = String(b.nueva || '');
+        if (nueva.length < 6) return res.status(400).json({ error: 'La nueva contraseña debe tener al menos 6 caracteres' });
+        if (nueva === String(b.actual)) return res.status(400).json({ error: 'La nueva contraseña tiene que ser distinta de la actual' });
+        const r = await db.query(`UPDATE gestion_usuarios SET clave_hash = $2, debe_cambiar = false, version = version + 1 WHERE id = $1 RETURNING *`, [req.cuenta.id, hashClave(nueva)]);
+        cacheCuentas.delete(req.cuenta.id);
+        res.json({ token: firmarToken({ u: r.rows[0].id, v: r.rows[0].version, exp: Date.now() + SESION_HORAS * 3600 * 1000 }), perfil: perfilDe(r.rows[0]) });
+    } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+function validarCuenta(b, nueva) {
+    const usuario = String(b.usuario || '').trim().toLowerCase();
+    const nombre = String(b.nombre || '').trim().slice(0, 80);
+    const rol = String(b.rol || '');
+    const cod = sinCeros(b.codigo_vendedor || '');
+    if (nueva && !/^[a-z0-9._-]{3,30}$/.test(usuario)) return { error: 'El usuario debe tener de 3 a 30 caracteres (letras sin tilde, números, punto, guion)' };
+    if (!nombre) return { error: 'Falta el nombre' };
+    if (!ROLES_CUENTA.includes(rol)) return { error: 'Rol inválido' };
+    if (rol === 'vendedor' && !codigosVendedores().some(c => sinCeros(c) === cod)) return { error: 'Para un vendedor hay que elegir un código de vendedor válido' };
+    return { usuario, nombre, rol, cod: rol === 'vendedor' ? cod : null };
+}
+app.get('/api/gestion/usuarios', requiereSesion, controlAdminSistema, async (req, res) => {
+    try {
+        await asegurarTablaCuentas();
+        const r = await db.query(`SELECT id, usuario, nombre, rol, codigo_vendedor, activo, debe_cambiar, creado, ultimo_acceso FROM gestion_usuarios ORDER BY activo DESC, rol, nombre`);
+        const vend = [];
+        for (const c of codigosVendedores()) { let n = ''; try { n = (await nombreVendedor(c)) || ''; } catch (e) { /* informativo */ } vend.push({ codigo: sinCeros(c), nombre: n }); }
+        res.json({ usuarios: r.rows, vendedores: vend, roles: ROLES_CUENTA });
+    } catch (err) { res.status(500).json({ error: err.message }); }
+});
+app.post('/api/gestion/usuarios', requiereSesion, controlAdminSistema, async (req, res) => {
+    try {
+        const v = validarCuenta(req.body || {}, true);
+        if (v.error) return res.status(400).json({ error: v.error });
+        const clave = String((req.body || {}).clave || '');
+        if (clave.length < 6) return res.status(400).json({ error: 'La contraseña inicial debe tener al menos 6 caracteres' });
+        await asegurarTablaCuentas();
+        try {
+            await db.query(`INSERT INTO gestion_usuarios (usuario, nombre, rol, codigo_vendedor, clave_hash) VALUES ($1,$2,$3,$4,$5)`, [v.usuario, v.nombre, v.rol, v.cod, hashClave(clave)]);
+        } catch (e) { if (e.code === '23505') return res.status(400).json({ error: 'Ya existe ese usuario' }); throw e; }
+        res.json({ exito: true });
+    } catch (err) { res.status(500).json({ error: err.message }); }
+});
+app.put('/api/gestion/usuarios/:id', requiereSesion, controlAdminSistema, async (req, res) => {
+    try {
+        const id = parseInt(req.params.id, 10);
+        const v = validarCuenta(req.body || {}, false);
+        if (v.error) return res.status(400).json({ error: v.error });
+        const activo = (req.body || {}).activo !== false;
+        if (id === req.cuenta.id && (!activo || v.rol !== 'administrador')) return res.status(400).json({ error: 'No podés desactivarte ni sacarte el rol de administrador a vos mismo' });
+        await asegurarTablaCuentas();
+        const r = await db.query(`UPDATE gestion_usuarios SET nombre = $2, rol = $3, codigo_vendedor = $4, activo = $5, version = version + 1 WHERE id = $1`, [id, v.nombre, v.rol, v.cod, activo]);
+        cacheCuentas.delete(id);
+        if (!r.rowCount) return res.status(404).json({ error: 'No existe ese usuario' });
+        res.json({ exito: true });
+    } catch (err) { res.status(500).json({ error: err.message }); }
+});
+app.post('/api/gestion/usuarios/:id/clave', requiereSesion, controlAdminSistema, async (req, res) => {
+    try {
+        const id = parseInt(req.params.id, 10), clave = String((req.body || {}).clave || '');
+        if (clave.length < 6) return res.status(400).json({ error: 'La contraseña debe tener al menos 6 caracteres' });
+        await asegurarTablaCuentas();
+        const r = await db.query(`UPDATE gestion_usuarios SET clave_hash = $2, debe_cambiar = true, version = version + 1 WHERE id = $1`, [id, hashClave(clave)]);
+        cacheCuentas.delete(id);
+        if (!r.rowCount) return res.status(404).json({ error: 'No existe ese usuario' });
+        res.json({ exito: true });
+    } catch (err) { res.status(500).json({ error: err.message }); }
+});
 
 const hoyAR = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }); // YYYY-MM-DD
 
