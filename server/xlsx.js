@@ -53,7 +53,7 @@ function xmlTexto(t) {
 function letraColumna(n) { let s = ''; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
 
 // Estilos (índice en cellXfs): 0 normal · 1 encabezado · 2 número 0,00 · 3 falla (rojo) · 4 ok (verde) · 5 negrita · 6 negrita 0,00
-const ESTILO = { normal: 0, encabezado: 1, numero: 2, falla: 3, ok: 4, negrita: 5, negritaNumero: 6, aviso: 7 };
+const ESTILO = { normal: 0, encabezado: 1, numero: 2, falla: 3, ok: 4, negrita: 5, negritaNumero: 6, aviso: 7, fecha: 8 };
 function hojaXml(filas, anchos) {
     const maxCol = Math.max(...filas.map(f => f.length), 1);
     const cols = anchos.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('');
@@ -63,6 +63,7 @@ function hojaXml(filas, anchos) {
             const ref = letraColumna(i) + (r + 1);
             const celda = (typeof c === 'object') ? c : { v: c };
             const s = celda.s || (r === 0 ? ESTILO.encabezado : 0);
+            if (typeof celda.v === 'boolean') return `<c r="${ref}" s="${s}" t="b"><v>${celda.v ? 1 : 0}</v></c>`;
             if (typeof celda.v === 'number' && Number.isFinite(celda.v)) return `<c r="${ref}" s="${s}"><v>${celda.v}</v></c>`;
             return `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xmlTexto(celda.v)}</t></is></c>`;
         }).join('');
@@ -79,7 +80,7 @@ function crearXlsx(hojas) { // hojas: [{ nombre, filas, anchos }]
 <fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF4F46E5"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFC7CE"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFC6EFCE"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF2A8"/><bgColor indexed="64"/></patternFill></fill></fills>
 <borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFD0D0D0"/></left><right style="thin"><color rgb="FFD0D0D0"/></right><top style="thin"><color rgb="FFD0D0D0"/></top><bottom style="thin"><color rgb="FFD0D0D0"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="8">
+<cellXfs count="9">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
 <xf numFmtId="2" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
@@ -88,6 +89,7 @@ function crearXlsx(hojas) { // hojas: [{ nombre, filas, anchos }]
 <xf numFmtId="0" fontId="3" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/>
 <xf numFmtId="2" fontId="3" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"/>
 <xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="14" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
 </cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
     const archivos = [
         { nombre: '[Content_Types].xml', datos: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

@@ -82,3 +82,10 @@ Lista de faltantes: filtros por vendedor y día de visita (Lu a Vi), agrupada po
 - Estado: Urgente (picking <= 1 día de venta), Reponer (picking < sugerido), OK.
 - Datos de bulto/pallet/slotting: tabla propia `repo_base` (se crea y se carga sola desde `server/datos/repo-base.json`, hojas BultoxPalet y Slotting del Excel). Para corregir un pallet: UPDATE repo_base SET cajas_pallet = .. WHERE codigo = '..'.
 - Hoja de lo ya repuesto: `GET /api/administracion/reposicion/movimientos?fecha=` lee `stock_movimiento` (motivo "Movimiento de Almacenamiento hacia Picking", solo la pata que suma), convierte unidades a bultos con `repo_base` y la pantalla imprime una hoja A4 como la orden de reposición. `?diagnostico=1` muestra columnas y muestra.
+
+## Frecuencia de visita (/gestion, roles supervisor y vendedor)
+- Pestaña "Frecuencia" (calendario) en `gestion.html` (ids `fq*`). Endpoints en `server/rutas/clientes.js`: `/api/vendedor/frecuencia` (GET/POST/DELETE, vendedor) y `/api/seguimiento-clientes/frecuencia` (supervisor, `?vendedor=`), más `/frecuencia/excel`.
+- Lee de `cliente_ruta_hist` la columna de frecuencia y la de primera visita (se detectan por nombre). Valores de Gescom: Semanal, Cada2Semanas (Quincenal), Cada4Semanas (Mensual), Eventual.
+- Los cambios se guardan en `clientes_frecuencia` (vendedor, cliente, zona, frecuencia, fecha, día); Gescom no se modifica.
+- El Excel del supervisor trae la hoja `asignacion` (mismas 15 columnas que ruta-preventa, solo clientes cambiados) y una hoja "Resumen de cambios".
+- `server/xlsx.js`: ahora soporta celdas booleanas y estilo de fecha (`ESTILO.fecha`).

@@ -1706,6 +1706,148 @@ app.get('/api/administracion/reposicion/movimientos', controlAdministracion, asy
     }
 });
 
+// =====================================================================
+//  FRECUENCIA DE VISITA (pestaña "Frecuencia"): el vendedor (o el supervisor) revisa con qué frecuencia visita a cada cliente
+//  de su ruta: Semanal, Quincenal (Cada2Semanas) o Mensual (Cada4Semanas), el día y la fecha de primera visita (el "ancla"
+//  que usa Gescom para saber qué semana toca). Lo que se cambia se guarda en clientes_frecuencia (Gescom no se toca) y el
+//  supervisor baja un Excel con el formato de la hoja "asignacion" de ruta-preventa para cargarlo en Gescom.
+// =====================================================================
+const FREC_GESCOM = ['Semanal', 'Cada2Semanas', 'Cada4Semanas', 'Eventual'];
+function frecNorm(v) {
+    const t = sinAcentos(String(v == null ? '' : v)).toLowerCase().replace(/\s+/g, '');
+    if (!t) return 'Semanal';
+    if (/event/.test(t)) return 'Eventual';
+    if (/cada2|quinc|^2$|2sem/.test(t)) return 'Cada2Semanas';
+    if (/cada4|mensu|^4$|4sem/.test(t)) return 'Cada4Semanas';
+    if (/seman|^1$|cada1/.test(t)) return 'Semanal';
+    return String(v);
+}
+let metaFrec = null, tablaFrecLista = false;
+async function columnasFrecuencia() {
+    if (metaFrec) return metaFrec;
+    const r = await pool.query(`SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'cliente_ruta_hist'`);
+    const n = r.rows.map(x => x.column_name);
+    const frec = n.find(c => /^frecuencia$/i.test(c)) || n.find(c => /frecuencia/i.test(c));
+    const fecha = n.find(c => /primera.*visita/i.test(c)) || n.find(c => /fecha.*visita|visita.*fecha/i.test(c));
+    if (!frec) throw new Error('cliente_ruta_hist no tiene una columna de frecuencia. Columnas: ' + n.join(', '));
+    metaFrec = { frec, fecha };
+    return metaFrec;
+}
+async function asegurarTablaFrec() {
+    if (!db) throw new Error('La base propia (Supabase) no está configurada.');
+    if (tablaFrecLista) return;
+    await db.query(`CREATE TABLE IF NOT EXISTS clientes_frecuencia (
+        vendedor text NOT NULL, cliente_id text NOT NULL, ruta text NOT NULL DEFAULT '', cliente_codigo text,
+        frecuencia text NOT NULL, fecha_primera text, dia text, actualizado timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (vendedor, cliente_id, ruta))`);
+    tablaFrecLista = true;
+}
+const diaDeFecha = f => DIAS[(new Date(f + 'T12:00:00Z').getUTCDay() + 6) % 7];
+
+async function frecClientes(cod) {
+    const m = await columnasFrecuencia();
+    const cn = await columnaNombreRuta();
+    const r = await pool.query(`
+        SELECT DISTINCT ON (rh.cliente_id, rh.ruta_codigo) rh.cliente_id::text AS id, c.codigo::text AS codigo,
+               COALESCE(rh.ruta_codigo::text, '') AS ruta, ${cn ? `rh.${cn}::text` : `NULL::text`} AS ruta_nombre,
+               COALESCE(NULLIF(c.nombre, ''), c.razon_social) AS nombre, c.direccion, rh.orden::int AS orden,
+               rh.${qi(m.frec)}::text AS frec, ${m.fecha ? `to_char(rh.${qi(m.fecha)}::date, 'YYYY-MM-DD')` : `NULL::text`} AS fecha,
+               rh.fuerza_venta::text AS fuerza,
+               ${DIAS.map(d => `COALESCE(rh.${d}, 0)::int AS ${d}`).join(', ')}
+        FROM cliente_ruta_hist rh
+        JOIN cliente_hist c ON c.id = rh.cliente_id AND c.actual = true AND COALESCE(c.activo, true) = true
+        WHERE rh.actual = true AND rh.tenant_id = $1 AND ltrim(rh.vendedor_codigo::text, '0') = $2
+        ORDER BY rh.cliente_id, rh.ruta_codigo, (rh.fuerza_venta = 'Principal') DESC NULLS LAST
+        LIMIT ${MAX_RUTA * 2}`, [TENANT, sinCeros(cod)]);
+    await asegurarTablaFrec();
+    const o = await db.query(`SELECT cliente_id, ruta, frecuencia, fecha_primera, dia, actualizado FROM clientes_frecuencia WHERE vendedor = $1`, [sinCeros(cod)]);
+    const om = new Map(o.rows.map(x => [x.cliente_id + '|' + x.ruta, x]));
+    return r.rows.map(f => {
+        const dias = DIAS.filter(d => f[d] === 1);
+        const g = { frec: frecNorm(f.frec), fecha: f.fecha || null, dia: dias.length === 1 ? dias[0] : null };
+        const ov = om.get(f.id + '|' + (f.ruta || ''));
+        return { id: f.id, codigo: f.codigo || '', nombre: f.nombre || '', direccion: f.direccion || '', ruta: f.ruta || '', ruta_nombre: f.ruta_nombre || '',
+            orden: f.orden == null || f.orden <= 0 ? null : f.orden, dias, fuerza: f.fuerza || '', flags: Object.fromEntries(DIAS.map(d => [d, f[d] === 1])),
+            g, frec: ov ? ov.frecuencia : g.frec, fecha: ov ? ov.fecha_primera : g.fecha, dia: ov ? ov.dia : g.dia, cambio: !!ov, actualizado: ov ? ov.actualizado : null };
+    }).sort((a, b) => String(a.ruta).localeCompare(String(b.ruta), 'es', { numeric: true }) || ((a.orden == null) - (b.orden == null)) || ((a.orden || 0) - (b.orden || 0)) || a.nombre.localeCompare(b.nombre, 'es'));
+}
+
+async function frecGet(cod, res) {
+    try {
+        const m = await columnasFrecuencia();
+        res.json({ vendedor: { codigo: sinCeros(cod), nombre: (await nombreVendedor(cod)) || '' }, tieneFecha: !!m.fecha, clientes: await frecClientes(cod) });
+    } catch (err) {
+        console.error('❌ [clientes] Frecuencia:', err.message);
+        res.status(500).json({ error: err.message });
+    }
+}
+async function frecGuardar(cod, b, res) {
+    try {
+        const id = String(b.id || ''), ruta = String(b.ruta == null ? '' : b.ruta);
+        const cli = (await frecClientes(cod)).find(c => c.id === id && c.ruta === ruta);
+        if (!cli) return res.status(400).json({ error: 'El cliente no está en esta ruta' });
+        const frec = FREC_GESCOM.includes(b.frecuencia) ? b.frecuencia : null;
+        if (!frec) return res.status(400).json({ error: 'Frecuencia inválida' });
+        const fecha = frec === 'Semanal' ? null : (fechaValida(b.fecha) ? b.fecha : null);
+        const dia = cli.dias.length === 1 && DIAS.includes(b.dia) ? b.dia : (cli.dias.length === 1 ? cli.dias[0] : null);
+        const igual = frec === cli.g.frec && (fecha || null) === (frec === 'Semanal' ? null : cli.g.fecha) && dia === cli.g.dia;
+        if (igual) await db.query(`DELETE FROM clientes_frecuencia WHERE vendedor = $1 AND cliente_id = $2 AND ruta = $3`, [sinCeros(cod), id, ruta]);
+        else await db.query(`INSERT INTO clientes_frecuencia (vendedor, cliente_id, ruta, cliente_codigo, frecuencia, fecha_primera, dia, actualizado)
+            VALUES ($1,$2,$3,$4,$5,$6,$7, now()) ON CONFLICT (vendedor, cliente_id, ruta) DO UPDATE SET frecuencia = EXCLUDED.frecuencia,
+            fecha_primera = EXCLUDED.fecha_primera, dia = EXCLUDED.dia, actualizado = now()`, [sinCeros(cod), id, ruta, cli.codigo, frec, fecha, dia]);
+        res.json({ exito: true, cambio: !igual });
+    } catch (err) {
+        console.error('❌ [clientes] Guardando frecuencia:', err.message);
+        res.status(500).json({ error: err.message });
+    }
+}
+async function frecRestaurar(cod, id, ruta, res) {
+    try {
+        await asegurarTablaFrec();
+        await db.query(`DELETE FROM clientes_frecuencia WHERE vendedor = $1 AND cliente_id = $2 AND ruta = $3`, [sinCeros(cod), String(id || ''), String(ruta || '')]);
+        res.json({ exito: true });
+    } catch (err) { res.status(500).json({ error: err.message }); }
+}
+const codVendFrec = req => { const v = sinCeros(String(req.query.vendedor || (req.body || {}).vendedor || '')); return codigosVendedores().some(c => sinCeros(c) === v) ? v : null; };
+
+app.get('/api/vendedor/frecuencia', controlVendedor, (req, res) => frecGet(req.vendedor, res));
+app.post('/api/vendedor/frecuencia', controlVendedor, (req, res) => frecGuardar(req.vendedor, req.body || {}, res));
+app.delete('/api/vendedor/frecuencia', controlVendedor, (req, res) => frecRestaurar(req.vendedor, req.query.id, req.query.ruta, res));
+app.get('/api/seguimiento-clientes/frecuencia', controlSupervisor, (req, res) => { const v = codVendFrec(req); return v ? frecGet(v, res) : res.status(400).json({ error: 'Elegí un vendedor' }); });
+app.post('/api/seguimiento-clientes/frecuencia', controlSupervisor, (req, res) => { const v = codVendFrec(req); return v ? frecGuardar(v, req.body || {}, res) : res.status(400).json({ error: 'Elegí un vendedor' }); });
+app.delete('/api/seguimiento-clientes/frecuencia', controlSupervisor, (req, res) => { const v = codVendFrec(req); return v ? frecRestaurar(v, req.query.id, req.query.ruta, res) : res.status(400).json({ error: 'Elegí un vendedor' }); });
+
+// Excel con lo que cambió, en el formato de la hoja "asignacion" de ruta-preventa (el día queda marcado solo en el día elegido)
+const serialExcel = f => Math.round(Date.UTC(+f.slice(0, 4), +f.slice(5, 7) - 1, +f.slice(8, 10)) / 86400000) + 25569;
+app.get('/api/seguimiento-clientes/frecuencia/excel', controlSupervisor, async (req, res) => {
+    try {
+        const v = String(req.query.vendedor || 'todos');
+        const lista = v === 'todos' ? codigosVendedores() : codigosVendedores().filter(c => sinCeros(c) === sinCeros(v));
+        if (!lista.length) return res.status(400).json({ error: 'Vendedor inválido' });
+        const cab = ['cliente', 'nombre', 'direccion', 'ruta', 'orden', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo', 'frecuencia', 'fuerzaDeVenta', 'fechaPrimeraVisita'];
+        const asign = [cab];
+        const resumen = [['Vendedor', 'Cód. cliente', 'Cliente', 'Zona', 'Frecuencia antes', 'Frecuencia ahora', 'Primera visita antes', 'Primera visita ahora', 'Día antes', 'Día ahora']];
+        const dlab = d => d ? DIA_ETIQ[d] : '';
+        const fl = f => ({ Semanal: 'Semanal', Cada2Semanas: 'Quincenal', Cada4Semanas: 'Mensual', Eventual: 'Eventual' }[f] || f);
+        for (const cod of lista) {
+            for (const c of (await frecClientes(cod)).filter(x => x.cambio)) {
+                const dia = c.dia && c.dias.length === 1 ? c.dia : null;
+                const flags = DIAS.map(d => dia ? d === dia : c.flags[d]);
+                const fuerza = /^principal$/i.test(c.fuerza) ? '1' : c.fuerza;
+                asign.push([Number(c.codigo) || c.codigo, c.nombre, c.direccion, c.ruta, c.orden || 1, ...flags, c.frec, fuerza,
+                    c.frec !== 'Semanal' && c.fecha ? { v: serialExcel(c.fecha), s: ESTILO.fecha } : '']);
+                resumen.push([sinCeros(cod), c.codigo, c.nombre, c.ruta_nombre ? c.ruta + ' - ' + c.ruta_nombre : c.ruta, fl(c.g.frec), fl(c.frec), c.g.fecha || '', c.frec === 'Semanal' ? '' : (c.fecha || ''), dlab(c.g.dia), dlab(dia)]);
+            }
+        }
+        enviarXlsx(res, `frecuencia_${v === 'todos' ? 'vendedores' : 'vendedor_' + sinCeros(v)}_${hoyAR()}.xlsx`, crearXlsx([
+            { nombre: 'asignacion', filas: asign, anchos: [10, 34, 30, 8, 8, 8, 8, 10, 8, 8, 8, 8, 14, 12, 16] },
+            { nombre: 'Resumen de cambios', filas: resumen, anchos: [10, 12, 34, 22, 16, 16, 18, 18, 12, 12] }]));
+    } catch (err) {
+        console.error('❌ [clientes] Excel de frecuencia:', err.message);
+        res.status(500).json({ error: 'No se pudo generar el Excel: ' + err.message });
+    }
+});
+
 console.log('📊 Módulo provisorio de seguimiento de clientes y cobertura de marcas activo en /clientes');
 
 module.exports = {};
