@@ -1245,15 +1245,25 @@ app.post('/api/seguimiento-clientes/deposito/importar', controlEncargado, async 
         const filas = Array.isArray(req.body && req.body.filas) ? req.body.filas : [];
         if (!filas.length || filas.length > 5000) return res.status(400).json({ error: 'El archivo no trae filas de "Preparados"' });
         await asegurarTablaGescomMin();
-        let n = 0, desde = null, hasta = null; const ignorados = new Set();
+        let desde = null, hasta = null; const ignorados = new Set();
+        const unicos = new Map(); // (fecha|bodeguista) -> minutos (si se repite, queda el último)
         for (const f of filas) {
-            const fecha = String(f.f || '').slice(0, 10), b = claveBod(f.nombre), min = Math.round(Number(f.min));
+            const fecha = String(f.f || '').slice(0, 10), bod = claveBod(f.nombre), min = Math.round(Number(f.min));
             if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !(min >= 0 && min <= 1440 * 2)) continue;
-            if (!DEP_BODEGUISTAS.includes(b)) { if (b) ignorados.add(b); continue; }
-            await db.query(`INSERT INTO deposito_gescom (fecha, bodeguista, minutos, importado) VALUES ($1,$2,$3, now())
-                ON CONFLICT (fecha, bodeguista) DO UPDATE SET minutos=$3, importado=now()`, [fecha, b, min]);
-            n++; if (!desde || fecha < desde) desde = fecha; if (!hasta || fecha > hasta) hasta = fecha;
+            if (!DEP_BODEGUISTAS.includes(bod)) { if (bod) ignorados.add(bod); continue; }
+            unicos.set(fecha + '|' + bod, min);
+            if (!desde || fecha < desde) desde = fecha; if (!hasta || fecha > hasta) hasta = fecha;
         }
+        // Un solo viaje a la base por tanda (antes era una consulta por fila y un año entero tardaba demasiado)
+        const lista = [...unicos.entries()];
+        for (let i = 0; i < lista.length; i += 500) {
+            const t = lista.slice(i, i + 500);
+            await db.query(`INSERT INTO deposito_gescom (fecha, bodeguista, minutos, importado)
+                SELECT x.f::date, x.b, x.m, now() FROM unnest($1::text[], $2::text[], $3::int[]) AS x(f, b, m)
+                ON CONFLICT (fecha, bodeguista) DO UPDATE SET minutos = EXCLUDED.minutos, importado = now()`,
+                [t.map(e => e[0].split('|')[0]), t.map(e => e[0].split('|')[1]), t.map(e => e[1])]);
+        }
+        const n = lista.length;
         cacheDeposito.clear(); cacheEvo.clear();
         res.json({ ok: true, cargados: n, desde, hasta, ignorados: [...ignorados] });
     } catch (err) {

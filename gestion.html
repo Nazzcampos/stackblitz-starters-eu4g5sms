@@ -2160,7 +2160,14 @@ async function importarGescom(archivo){
       });
     });
     if (!filas.length) throw new Error('No encontré filas "Preparados" con fecha. Tiene que ser el reporte de la pestaña "Picking Bodeguista/Fecha".');
-    const j = await api('/api/seguimiento-clientes/deposito/importar', { method: 'POST', body: JSON.stringify({ filas }) });
+    // Se manda en tandas para no pasarse del tamaño permitido por pedido
+    const j = { cargados: 0, desde: null, hasta: null, ignorados: [] };
+    for (let i = 0; i < filas.length; i += 600) {
+      est.textContent = 'Cargando… ' + Math.min(i + 600, filas.length) + ' de ' + filas.length;
+      const r = await api('/api/seguimiento-clientes/deposito/importar', { method: 'POST', body: JSON.stringify({ filas: filas.slice(i, i + 600) }) });
+      j.cargados += r.cargados; j.ignorados = [...new Set([...j.ignorados, ...r.ignorados])];
+      if (r.desde && (!j.desde || r.desde < j.desde)) j.desde = r.desde; if (r.hasta && (!j.hasta || r.hasta > j.hasta)) j.hasta = r.hasta;
+    }
     est.textContent = `✔ ${j.cargados} datos cargados (${fechaLabel(j.desde)} al ${fechaLabel(j.hasta)})` + (j.ignorados.length ? ' · no incluidos: ' + j.ignorados.join(', ') : '');
     $('#dArchivo').value = '';
     await cargarDeposito(true);
