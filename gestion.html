@@ -26,6 +26,14 @@
   .menuh{display:flex;align-items:center;justify-content:space-between;color:var(--gris);font-size:11px;letter-spacing:1.2px;font-weight:600;margin:0 4px 8px}
   .menuh button{background:none;border:none;color:var(--gris);padding:4px}
   .tabs{display:flex;flex-direction:column;gap:4px;flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde) transparent}
+  .grupo{display:flex;flex-direction:column;gap:4px;margin-bottom:6px}
+  .grp-h{display:flex;align-items:center;justify-content:space-between;background:transparent;border:0;color:var(--gris);font:inherit;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:8px 12px 4px;cursor:pointer}
+  .grp-h:hover{color:var(--texto);filter:none;background:transparent}
+  .grp-h svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;transition:transform .2s}
+  .grupo.cerrado .grp-h svg{transform:rotate(-90deg)}
+  .grp-b{display:flex;flex-direction:column;gap:4px}
+  .grupo.cerrado .grp-b{display:none}
+  .app.min .grp-h{display:none}.app.min .grupo.cerrado .grp-b{display:flex}
   .tab{display:flex;align-items:center;gap:12px;text-align:left;background:transparent;border:1px solid transparent;color:#B7C4DE;padding:10px 12px;border-radius:12px;cursor:pointer;font:inherit;font-weight:500;white-space:nowrap}
   .tab:hover{background:var(--panel2);filter:none}
   .tab.on{background:var(--afh);border-color:rgba(40,123,255,.45);color:#fff}
@@ -256,6 +264,7 @@
       <button class="tab" data-roles="adm" data-vista="vAdm" title="Resúmenes de cuenta"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span>Resúmenes de cuenta</span></button>
       <button class="tab" data-roles="adm" data-vista="vCarteles" title="Carteles de rack"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M7 9h10"/></svg><span>Carteles de rack</span></button>
       <button class="tab" data-roles="adm" data-vista="vRepo" title="Reposición"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12A9 9 0 0 1 18.5 5.8L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg><span>Reposición</span></button>
+      <button class="tab" data-roles="enc admin" data-vista="vEvo" title="Evolución"><svg class="i" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/><path d="M15 7h4v4"/></svg><span>Evolución</span></button>
       <button class="tab" data-roles="admin" data-vista="vUsuarios" title="Usuarios"><svg class="i" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg><span>Usuarios</span></button>
   </nav>
   <div class="camion"><img src="/public/img/menu-gestion.jpg" alt="BeniQ"></div>
@@ -635,6 +644,28 @@
         <div class="sub" id="usErr" style="color:var(--mal);margin-top:6px"></div>
       </div>
       <div class="tabla" id="tUsu"></div>
+    </div>
+  </section>
+  <section class="vista" id="vEvo">
+    <div class="card">
+      <div class="top"><div><h2>Evolución de bodeguistas</h2>
+        <div class="sub" id="evSub">Compará mes contra mes y año contra año: productividad, errores y volumen.</div></div></div>
+      <div class="filtros" style="margin-bottom:10px">
+        <label>Año <select id="evAnio" onchange="cargarEvo()"></select></label>
+        <label>Métrica <select id="evMet" onchange="renderEvo()"></select></label>
+        <label>Bodeguista <select id="evBod" onchange="renderEvo()"></select></label>
+      </div>
+      <div class="sub" id="evNota" style="margin-bottom:8px"></div>
+      <div id="evKpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px"></div>
+      <div class="c-titulo" style="margin:8px 0">MES CONTRA MES</div>
+      <div class="sub" style="margin-bottom:6px">Cada celda muestra el valor y, debajo, la variación contra el mes anterior (verde = mejora, rojo = empeora).</div>
+      <div class="tw" id="tEvMes"></div>
+      <div class="c-titulo" style="margin:18px 0 6px">GRÁFICO</div>
+      <div id="evGraf" class="tw" style="padding:6px 0"></div>
+      <div class="c-titulo" style="margin:18px 0 6px">AÑO CONTRA AÑO · <span id="evQuien"></span></div>
+      <div class="tw" id="tEvAnio"></div>
+      <div class="c-titulo" style="margin:18px 0 6px">TIPOS DE ERROR POR MES · <span id="evQuien2"></span></div>
+      <div class="tw" id="tEvMot"></div>
     </div>
   </section>
   <section class="vista" id="vCarteles">
@@ -1082,7 +1113,28 @@ setInterval(tickReloj, 30000); tickReloj();
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => $('#app').classList.remove('abierto')));
 
 // Arranque según el perfil
-function iniciar(){
+const GRUPOS_MENU = [['Ventas', 'vVend vClientes vMarcas vCombos vCCC vRuteo vRechazos vFrec'], ['Depósito', 'vStock vDeposito vEvo vArticulos'], ['Administración', 'vAdm vCarteles vRepo vUsuarios']];
+function armarMenuGrupos(){
+  const nav = document.querySelector('.tabs');
+  GRUPOS_MENU.forEach(([nombre, vistas]) => {
+    const g = document.createElement('div'); g.className = 'grupo';
+    g.innerHTML = `<button class="grp-h" type="button"><span>${nombre}</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="grp-b"></div>`;
+    const cuerpo = g.querySelector('.grp-b');
+    vistas.split(' ').forEach(v => { const t = nav.querySelector(`.tab[data-vista="${v}"]`); if (t) cuerpo.appendChild(t); });
+    nav.appendChild(g);
+    g.querySelector('.grp-h').addEventListener('click', () => g.classList.toggle('cerrado'));
+  });
+}
+function plegarGrupos(){
+  document.querySelectorAll('.grupo').forEach(g => {
+    const hay = [...g.querySelectorAll('.tab')].some(t => t.style.display !== 'none');
+    g.style.display = hay ? '' : 'none';
+    g.classList.toggle('cerrado', !g.querySelector('.tab.on'));
+  });
+}
+armarMenuGrupos();
+function iniciar(){ iniciarBase(); plegarGrupos(); }
+function iniciarBase(){
   $('#login').style.display = 'none';
   const rol = getRol(), sup = rol === 'sup', adm = rol === 'adm', bod = rol === 'bod', enc = rol === 'enc' || bod;
   document.body.classList.toggle('bod', bod); pintarCascaron();
@@ -1129,6 +1181,7 @@ document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () =>
     if (vistaActual === 'vCCC' && !CCC) cargarCCC(false);
   if (vistaActual === 'vFrec') cargarFrec();
   if (vistaActual === 'vUsuarios') cargarUsuarios();
+  if (vistaActual === 'vEvo') cargarEvo();
   if (vistaActual === 'vCarteles') cargarCarteles();
   if (vistaActual === 'vRepo' && !REPO) cargarRepo();
   if (vistaActual === 'vRechazos' && !RZ.filas) cargarRechazos();
@@ -1137,9 +1190,9 @@ document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () =>
 }));
 
 function actualizar(){
-  if (esAdmin()) { const m = { vAdm: cargarAdm, vCarteles: cargarCarteles, vRepo: cargarRepo, vArticulos: artBuscar, vUsuarios: cargarUsuarios, vFrec: cargarFrec }[vistaActual]; if (m) { m(); return; } }
+  if (esAdmin()) { const m = { vAdm: cargarAdm, vCarteles: cargarCarteles, vRepo: cargarRepo, vArticulos: artBuscar, vUsuarios: cargarUsuarios, vFrec: cargarFrec, vEvo: cargarEvo }[vistaActual]; if (m) { m(); return; } }
   if (getRol() === 'vend') { if (vistaActual === 'vFrec') cargarFrec(); else cargarRutaVend(RV && RV.dia, RV && RV.ruta); return; }
-  if (getRol() === 'enc' || getRol() === 'bod') { if (vistaActual === 'vArticulos') artBuscar(); else cargarDeposito(true); return; }
+  if (getRol() === 'enc' || getRol() === 'bod') { if (vistaActual === 'vArticulos') artBuscar(); else if (vistaActual === 'vEvo') cargarEvo(); else cargarDeposito(true); return; }
   if (getRol() === 'adm') { if (vistaActual === 'vCarteles') cargarCarteles(); else if (vistaActual === 'vRepo') cargarRepo(); else cargarAdm(); return; }
   cargar(true);
   if (vistaActual === 'vMarcas') cargarMarcas(true);
@@ -1919,7 +1972,7 @@ async function cargarDeposito(refresh){
   const iSem = sems.findIndex(w => w.includes($('#dDia').value));
   $('#dSem').value = (prev !== '' && refresh && +prev < sems.length) ? prev : String(Math.max(iSem, 0));
   const hora = new Date(j.actualizado).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
-  $('#dNota').textContent = `Unidades y pedidos: armados del proveedor ${j.proveedor} (PEPSICO) desde Gescom. Errores: notas de crédito con motivo de error de armado, asignadas al día de armado y al preparador del pedido. Actualizado ${hora}.` +
+  $('#dNota').textContent = `Unidades y pedidos: armados del proveedor ${j.proveedor} (PEPSICO) desde Gescom. Errores: notas de crédito de todos los artículos (Pepsico y no Pepsico) con motivo de error de armado, asignadas al día de armado y al preparador del pedido. Actualizado ${hora}.` +
     (j.gescom.length ? ' Minutos de Gescom cargados hasta el ' + fechaLabel(j.gescom.map(r => r.f).sort().pop()) + '.' : ' Todavía no importaste el reporte de Gescom de este mes: subilo abajo, en "Minutos de armado".') +
     (j.avisoMin ? ' ⚠️ Minutos: ' + j.avisoMin : '') + (j.otros.length ? ' · Otros preparadores no incluidos: ' + j.otros.join(', ') : '');
   renderDeposito();
@@ -2688,6 +2741,121 @@ async function usClave(id){
   try { await api('/api/gestion/usuarios/' + id + '/clave', { method: 'POST', body: JSON.stringify({ clave: c }) }); alert('Listo. Contraseña temporal de ' + u.usuario + ': ' + c); cargarUsuarios(); }
   catch(e) { if (e.message !== 'sin PIN') alert(e.message); }
 }
+
+// ---------- Evolución de bodeguistas ----------
+let EVO = null, EVO_PREV = null;
+const EV_MESES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const EV_COLORES = ['#287BFF','#27C8F5','#18D6A0','#FFB83F','#A78BFA','#F05265'];
+// mejor: 1 = más alto es mejor, -1 = más bajo es mejor, 0 = neutro
+const EV_MET = {
+  uxh: { n: 'Unidades por hora', mejor: 1, d: 0, f: o => o.min > 0 ? o.unid / (o.min / 60) : null },
+  pe: { n: '% de errores (errores por cada 100 unidades)', mejor: -1, d: 2, f: o => o.unid > 0 ? o.err * 100 / o.unid : null },
+  err: { n: 'Errores (unidades)', mejor: -1, d: 0, f: o => o.err },
+  unid: { n: 'Unidades armadas', mejor: 1, d: 0, f: o => o.unid },
+  ped: { n: 'Pedidos armados', mejor: 1, d: 0, f: o => o.ped },
+  horas: { n: 'Horas de armado', mejor: 0, d: 0, f: o => o.min > 0 ? o.min / 60 : null },
+  dias: { n: 'Días trabajados', mejor: 0, d: 0, f: o => o.dias },
+  upd: { n: 'Unidades por día trabajado', mejor: 1, d: 0, f: o => o.dias > 0 ? o.unid / o.dias : null },
+  upp: { n: 'Unidades por pedido', mejor: 0, d: 1, f: o => o.ped > 0 ? o.unid / o.ped : null }
+};
+const evSuma = (a, b) => { const o = { unid: 0, ped: 0, min: 0, err: 0, dias: 0, mot: {} }; [a, b].forEach(x => { if (!x) return; ['unid','ped','min','err','dias'].forEach(k => o[k] += x[k] || 0); Object.entries(x.mot || {}).forEach(([m, n]) => o.mot[m] = (o.mot[m] || 0) + n); }); return o; };
+// resumen de un mes para un bodeguista ('' = todo el equipo)
+function evMes(data, i, b){
+  const m = data && data.meses[i]; if (!m) return null;
+  if (b) return m.bod[b] || null;
+  return Object.values(m.bod).reduce((acc, x) => evSuma(acc, x), evSuma());
+}
+const evFmt = (v, d) => v == null ? '—' : Number(v).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
+function evVar(v, ant, met){
+  if (v == null || ant == null || ant === 0) return '';
+  const p = (v - ant) * 100 / Math.abs(ant);
+  const bien = met.mejor === 0 ? null : (p * met.mejor > 0);
+  const col = bien == null ? 'var(--gris)' : bien ? 'var(--ok)' : 'var(--mal)';
+  if (Math.abs(p) < 0.05) return '<div style="font-size:11px;color:var(--gris)">=</div>';
+  return `<div style="font-size:11px;color:${col}">${p > 0 ? '▲' : '▼'} ${evFmt(Math.abs(p), 1)}%</div>`;
+}
+async function cargarEvo(){
+  if (!$('#evAnio').options.length) {
+    const a = Number(hoyAR().slice(0, 4));
+    $('#evAnio').innerHTML = [a, a - 1, a - 2].map(x => `<option value="${x}">${x}</option>`).join('');
+    $('#evMet').innerHTML = Object.entries(EV_MET).map(([k, m]) => `<option value="${k}">${m.n}</option>`).join('');
+  }
+  $('#evNota').textContent = 'Cargando… (la primera vez puede tardar, calcula los 12 meses)';
+  const anio = +$('#evAnio').value;
+  try {
+    [EVO, EVO_PREV] = await Promise.all([api('/api/seguimiento-clientes/deposito/anual?anio=' + anio), api('/api/seguimiento-clientes/deposito/anual?anio=' + (anio - 1))]);
+    const ant = $('#evBod').value;
+    $('#evBod').innerHTML = '<option value="">Todo el equipo</option>' + EVO.bodeguistas.map(b => `<option value="${b}">${nomBod(b)}</option>`).join('');
+    if (EVO.bodeguistas.includes(ant)) $('#evBod').value = ant;
+    $('#evNota').textContent = '';
+    renderEvo();
+  } catch(e) { if (e.message !== 'sin PIN') $('#evNota').textContent = 'Error: ' + e.message; }
+}
+function renderEvo(){
+  if (!EVO) return;
+  const k = $('#evMet').value, met = EV_MET[k], b = $('#evBod').value, anio = EVO.anio, O = EVO.objetivos;
+  const nM = EVO.meses.length;
+  $('#evQuien').textContent = $('#evQuien2').textContent = b ? nomBod(b) : 'Todo el equipo';
+  const val = (data, i, bb) => { const o = evMes(data, i, bb); return o ? met.f(o) : null; };
+  const anioTot = (data, bb) => { let t = evSuma(); (data ? data.meses : []).forEach((_, i) => { t = evSuma(t, evMes(data, i, bb)); }); return t; };
+  // KPIs (de quien está elegido)
+  const serie = EVO.meses.map((_, i) => val(EVO, i, b));
+  const con = serie.map((v, i) => [v, i]).filter(x => x[0] != null);
+  const total = met.f(anioTot(EVO, b)), totalPrev = EVO_PREV.meses.length ? met.f(anioTot(EVO_PREV, b)) : null;
+  const mejor = con.length ? con.reduce((a, x) => (met.mejor >= 0 ? x[0] > a[0] : x[0] < a[0]) ? x : a) : null;
+  const peor = con.length ? con.reduce((a, x) => (met.mejor >= 0 ? x[0] < a[0] : x[0] > a[0]) ? x : a) : null;
+  const ult = con.length ? con[con.length - 1] : null, pen = con.length > 1 ? con[con.length - 2] : null;
+  const kpi = (t, v, sub) => `<div class="card" style="margin:0;padding:14px"><div class="sub">${t}</div><div style="font-size:24px;font-weight:700;margin:4px 0">${v}</div><div class="sub">${sub || ''}</div></div>`;
+  $('#evKpis').innerHTML =
+    kpi('Acumulado ' + anio, evFmt(total, met.d), totalPrev != null ? 'Año anterior: ' + evFmt(totalPrev, met.d) + ' ' + evVar(total, totalPrev, met) : '') +
+    kpi('Último mes', ult ? evFmt(ult[0], met.d) : '—', ult ? EV_MESES[ult[1]] + (pen ? ' · ' + evVar(ult[0], pen[0], met) : '') : '') +
+    (met.mejor !== 0 && mejor ? kpi('Mejor mes', evFmt(mejor[0], met.d), EV_MESES[mejor[1]]) + kpi('Peor mes', evFmt(peor[0], met.d), EV_MESES[peor[1]]) : '');
+  // Mes contra mes
+  const filas = [...EVO.bodeguistas, ''];
+  $('#tEvMes').innerHTML = '<table><thead><tr><th class="txt">Bodeguista</th>' + EVO.meses.map((m, i) => `<th>${EV_MESES[i]}</th>`).join('') + `<th>Año ${anio}</th></tr></thead><tbody>` +
+    filas.map(bb => {
+      let ant = null;
+      const celdas = EVO.meses.map((_, i) => { const v = val(EVO, i, bb); const h = `<td>${evFmt(v, met.d)}${evVar(v, ant, met)}</td>`; if (v != null) ant = v; return h; }).join('');
+      return `<tr${bb ? '' : ' style="font-weight:700;background:var(--panel2)"'}><td class="txt">${bb ? nomBod(bb) : 'Equipo'}</td>${celdas}<td><b>${evFmt(met.f(anioTot(EVO, bb)), met.d)}</b></td></tr>`;
+    }).join('') + '</tbody></table>';
+  // Gráfico (líneas por bodeguista + equipo punteado)
+  const W = 900, H = 260, pl = 46, pr = 14, pt = 14, pb = 28;
+  const lineas = [...EVO.bodeguistas.map((bb, i) => ({ n: nomBod(bb), c: EV_COLORES[i % EV_COLORES.length], v: EVO.meses.map((_, j) => val(EVO, j, bb)), sel: !b || b === bb })), { n: 'Equipo', c: '#E8EEFC', v: EVO.meses.map((_, j) => val(EVO, j, '')), sel: true, dash: true }];
+  const todos = lineas.filter(l => l.sel).flatMap(l => l.v).filter(v => v != null);
+  const obj = k === 'uxh' ? O.uxh : k === 'pe' ? O.err : null;
+  if (obj != null) todos.push(obj);
+  if (!todos.length) $('#evGraf').innerHTML = '<div class="vacio">Sin datos para graficar.</div>';
+  else {
+    let mn = Math.min(...todos), mx = Math.max(...todos); if (mn === mx) { mn -= 1; mx += 1; } const pad = (mx - mn) * .1; mn = Math.max(0, mn - pad); mx += pad;
+    const X = i => pl + (nM <= 1 ? (W - pl - pr) / 2 : i * (W - pl - pr) / (nM - 1)), Y = v => pt + (H - pt - pb) * (1 - (v - mn) / (mx - mn));
+    let g = '';
+    for (let t = 0; t <= 4; t++) { const v = mn + (mx - mn) * t / 4, y = Y(v); g += `<line x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}" stroke="#223049"/><text x="${pl - 6}" y="${y + 4}" text-anchor="end" fill="#8A9AB8" font-size="11">${evFmt(v, met.d)}</text>`; }
+    EVO.meses.forEach((_, i) => { g += `<text x="${X(i)}" y="${H - 8}" text-anchor="middle" fill="#8A9AB8" font-size="11">${EV_MESES[i]}</text>`; });
+    if (obj != null) g += `<line x1="${pl}" x2="${W - pr}" y1="${Y(obj)}" y2="${Y(obj)}" stroke="#18D6A0" stroke-dasharray="6 4"/><text x="${W - pr}" y="${Y(obj) - 5}" text-anchor="end" fill="#18D6A0" font-size="11">Objetivo ${evFmt(obj, met.d)}</text>`;
+    lineas.filter(l => l.sel).forEach(l => {
+      let d = ''; l.v.forEach((v, i) => { if (v != null) d += (d ? 'L' : 'M') + X(i) + ' ' + Y(v); });
+      g += `<path d="${d}" fill="none" stroke="${l.c}" stroke-width="${l.dash ? 2 : 2.5}"${l.dash ? ' stroke-dasharray="3 4"' : ''}/>`;
+      l.v.forEach((v, i) => { if (v != null) g += `<circle cx="${X(i)}" cy="${Y(v)}" r="3.5" fill="${l.c}"><title>${l.n} · ${EV_MESES[i]}: ${evFmt(v, met.d)}</title></circle>`; });
+    });
+    $('#evGraf').innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;max-height:300px">${g}</svg><div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;margin-top:4px">` +
+      lineas.filter(l => l.sel).map(l => `<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${l.c};margin-right:5px"></i>${l.n}</span>`).join('') + '</div>';
+  }
+  // Año contra año
+  const n12 = Math.max(nM, EVO_PREV.meses.length);
+  let filasA = '';
+  for (let i = 0; i < n12; i++) {
+    const a = val(EVO, i, b), p = val(EVO_PREV, i, b);
+    filasA += `<tr><td class="txt">${EV_MESES[i]}</td><td>${evFmt(a, met.d)}</td><td>${evFmt(p, met.d)}</td><td>${evVar(a, p, met) || '—'}</td></tr>`;
+  }
+  $('#tEvAnio').innerHTML = `<table><thead><tr><th class="txt">Mes</th><th>${anio}</th><th>${anio - 1}</th><th>Variación</th></tr></thead><tbody>${filasA}` +
+    `<tr style="font-weight:700;background:var(--panel2)"><td class="txt">Total</td><td>${evFmt(total, met.d)}</td><td>${evFmt(totalPrev, met.d)}</td><td>${evVar(total, totalPrev, met) || '—'}</td></tr></tbody></table>`;
+  // Tipos de error por mes
+  const mots = new Map();
+  EVO.meses.forEach((_, i) => { const o = evMes(EVO, i, b); if (o) Object.entries(o.mot).forEach(([m, n]) => mots.set(m, (mots.get(m) || 0) + n)); });
+  $('#tEvMot').innerHTML = mots.size ? '<table><thead><tr><th class="txt">Motivo</th>' + EVO.meses.map((_, i) => `<th>${EV_MESES[i]}</th>`).join('') + '<th>Total</th></tr></thead><tbody>' +
+    [...mots.entries()].sort((x, y) => y[1] - x[1]).map(([m, t]) => `<tr><td class="txt">${esc(m)}</td>` + EVO.meses.map((_, i) => { const o = evMes(EVO, i, b); return `<td>${o && o.mot[m] ? evFmt(o.mot[m], 0) : '·'}</td>`; }).join('') + `<td><b>${evFmt(t, 0)}</b></td></tr>`).join('') + '</tbody></table>' : '<div class="vacio">Sin errores registrados.</div>';
+}
+
 async function cargarCarteles(){
   try {
     const r = await api('/api/administracion/carteles?estado=' + $('#ctEstado').value);

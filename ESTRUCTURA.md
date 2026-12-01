@@ -96,3 +96,8 @@ Lista de faltantes: filtros por vendedor y día de visita (Lu a Vi), agrupada po
 - Rutas: `POST /api/gestion/login`, `GET /api/gestion/yo`, `POST /api/gestion/clave`, y solo administrador: `GET/POST /api/gestion/usuarios`, `PUT /api/gestion/usuarios/:id`, `POST /api/gestion/usuarios/:id/clave`.
 - Roles: administrador (ve todo + pestaña Usuarios), supervisor, administracion, encargado, bodeguista, vendedor (atado a su código de vendedor).
 - Variables en Render: `ADMIN_USUARIO` / `ADMIN_CLAVE` (primer administrador, por defecto admin / 1234), `SESION_SECRET` (opcional, recomendado), `SOLO_CUENTAS=1` (apaga los códigos viejos 5940/1234 una vez cargados los usuarios).
+
+## Evolución de bodeguistas, errores y menú por áreas
+- Errores de armado: ahora cuentan las NC de TODOS los artículos (antes solo proveedor Pepsico). Las unidades y pedidos armados siguen siendo solo Pepsico. El encargado sigue pudiendo "Quitar" líneas.
+- Pestaña "Evolución" (encargado y administrador, grupo Depósito): `GET /api/seguimiento-clientes/deposito/anual?anio=` (resumen mensual por bodeguista con las mismas reglas de minutos/errores que la pantalla Indicadores). Muestra mes contra mes, año contra año, gráfico y tipos de error por mes. Métricas: unidades por hora, % errores, errores, unidades, pedidos, horas, días trabajados, unidades por día y por pedido.
+- Menú lateral agrupado en Ventas / Depósito / Administración (`GRUPOS_MENU` en `gestion.html`, grupos plegables).

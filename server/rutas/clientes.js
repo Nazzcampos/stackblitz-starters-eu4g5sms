@@ -1050,6 +1050,7 @@ app.get('/api/seguimiento-clientes/combos', controlSupervisor, async (req, res) 
 //    y para el preparador que lo armó (no el día en que vuelve la NC).
 //  - Minutos: no están en Gescom; se cargan en la web (tandas) y se guardan en la base propia.
 //  Gescom es de solo lectura: acá solo se consulta.
+//  Errores: se cuentan las notas de crédito de TODOS los artículos (también los que no son de Pepsico); las unidades armadas, solo Pepsico.
 // =====================================================================
 const DEP_PROVEEDOR = String(process.env.DEPOSITO_PROVEEDOR || '100').trim();
 const DEP_BODEGUISTAS = String(process.env.DEPOSITO_BODEGUISTAS || 'CAMPILLAY,BULACIO,BARRERA,ODARDA,MENNA')
@@ -1126,11 +1127,11 @@ async function obtenerDeposito(mes, forzar) {
         FROM venta n
         JOIN venta o ON o.id = n.venta_referenciada_id AND o.tenant_id = n.tenant_id
         JOIN venta_item vi ON vi.venta_id = n.id AND vi.tenant_id = n.tenant_id
-        JOIN item i ON i.codigo = vi.item_codigo AND i.tenant_id = n.tenant_id AND i.prov_codigo = $4
+        LEFT JOIN item i ON i.codigo = vi.item_codigo AND i.tenant_id = n.tenant_id
         WHERE n.tenant_id = $1 AND n.tipo_comprobante_codigo LIKE 'NCR%'
           AND COALESCE(n.motivo_rechazo_desc, '') <> ''
           AND o.fecha_preparacion >= $2::date AND o.fecha_preparacion < $3::date
-        ORDER BY 1, 2, n.numero_comprobante`, [TENANT, desde, hasta, DEP_PROVEEDOR]);
+        ORDER BY 1, 2, n.numero_comprobante`, [TENANT, desde, hasta]);
 
     const seguir = new Set(DEP_BODEGUISTAS);
     const otros = new Set();
@@ -1189,6 +1190,50 @@ app.get('/api/seguimiento-clientes/deposito', controlLectorDeposito, async (req,
         res.json(req.esEncargado ? d : Object.assign({}, d, { incentivo: null, soloLectura: true }));
     } catch (err) {
         console.error('❌ [clientes] Depósito:', err.message);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+
+// Evolución anual de los bodeguistas: por mes y bodeguista suma unidades, pedidos, minutos, errores y días trabajados
+// (mismas reglas que la pantalla: los minutos corregidos a mano pisan a Gescom; si hay un total de errores del día, reemplaza a las líneas).
+const cacheEvo = new Map();
+function resumenMesDeposito(d) {
+    const out = {};
+    d.bodeguistas.forEach(b => { out[b] = { unid: 0, ped: 0, min: 0, err: 0, dias: 0, mot: {} }; });
+    const diasConUnid = new Set();
+    d.dias.forEach(r => { const o = out[r.b]; if (!o) return; o.unid += r.unid; o.ped += r.ped; if (r.unid > 0) diasConUnid.add(r.b + '|' + r.f); });
+    diasConUnid.forEach(k => { out[k.split('|')[0]].dias++; });
+    const mins = new Map();
+    (d.gescom || []).forEach(r => mins.set(r.f + '|' + r.b, Number(r.min) || 0));
+    (d.minutos || []).forEach(r => mins.set(r.f + '|' + r.b, Number(r.minutos) || 0));
+    mins.forEach((v, k) => { const o = out[k.split('|')[1]]; if (o) o.min += v; });
+    const conAj = new Set();
+    (d.ajustes || []).forEach(r => { const o = out[r.b]; if (!o) return; o.err += Number(r.errores) || 0; conAj.add(r.f + '|' + r.b); });
+    d.errores.forEach(r => {
+        const o = out[r.b]; if (!o || r.excl || conAj.has(r.f + '|' + r.b)) return;
+        o.err += r.cant; o.mot[r.motivo] = (o.mot[r.motivo] || 0) + r.cant;
+    });
+    return out;
+}
+app.get('/api/seguimiento-clientes/deposito/anual', controlEncargado, async (req, res) => {
+    try {
+        const anio = parseInt(req.query.anio, 10) || Number(hoyAR().slice(0, 4));
+        if (anio < 2020 || anio > 2100) return res.status(400).json({ error: 'Año inválido' });
+        const hoy = hoyAR(), ultimo = anio < Number(hoy.slice(0, 4)) ? 12 : anio > Number(hoy.slice(0, 4)) ? 0 : Number(hoy.slice(5, 7));
+        const meses = [];
+        for (let m = 1; m <= ultimo; m++) {
+            const mes = `${anio}-${String(m).padStart(2, '0')}`;
+            const c = cacheEvo.get(mes), vigente = mes === hoy.slice(0, 7);
+            if (c && Date.now() - c.t < (vigente ? 2 * 60 * 1000 : 60 * 60 * 1000) && req.query.refresh !== '1') { meses.push(c.v); continue; }
+            const d = await obtenerDeposito(mes, req.query.refresh === '1');
+            const v = { mes, bod: resumenMesDeposito(d) };
+            cacheEvo.set(mes, { t: Date.now(), v });
+            meses.push(v);
+        }
+        res.json({ anio, bodeguistas: DEP_BODEGUISTAS, objetivos: { uxh: 1000, err: 0.2 }, meses });
+    } catch (err) {
+        console.error('❌ [clientes] Evolución depósito:', err.message);
         res.status(500).json({ error: err.message });
     }
 });
