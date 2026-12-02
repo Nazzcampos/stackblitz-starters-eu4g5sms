@@ -258,7 +258,7 @@
       <button class="tab" data-roles="sup" data-vista="vRuteo" title="Ruteo vendedores"><svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8"/></svg><span>Ruteo vendedores</span></button>
       <button class="tab" data-roles="sup" data-vista="vRechazos" title="Rechazos"><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Rechazos</span></button>
       <button class="tab" data-roles="vend" data-vista="vVend" title="Mi ruta"><svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8a4 4 0 0 0 0-8H8a4 4 0 0 1 0-8h8"/></svg><span>Mi ruta</span></button>
-      <button class="tab" data-roles="sup vend" data-vista="vFrec" title="Frecuencia"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg><span>Frecuencia</span></button>
+      <button class="tab" data-roles="sup vend adm" data-vista="vFrec" title="Frecuencia"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg><span>Frecuencia</span></button>
       <button class="tab" data-roles="bod enc" data-vista="vDeposito" title="Indicadores de depósito"><svg class="i" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg><span>Indicadores</span></button>
       <button class="tab" data-roles="bod enc" data-vista="vArticulos" title="Artículos"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span>Artículos</span></button>
       <button class="tab" data-roles="adm" data-vista="vAdm" title="Resúmenes de cuenta"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span>Resúmenes de cuenta</span></button>
@@ -612,7 +612,7 @@
   <section class="vista" id="vFrec">
     <div class="card">
       <div class="top"><div><h2>Frecuencia de visita</h2>
-        <div class="sub">Clientes por zona con la frecuencia (Semanal, Quincenal o Mensual), el día y la fecha de primera visita que tienen hoy en Gescom. Lo que cambies se guarda solo y queda marcado; Gescom no se modifica hasta que se cargue el Excel.</div></div>
+        <div class="sub">Clientes por zona con la frecuencia (Semanal, Quincenal o Mensual) y la fecha de primera visita que tienen hoy en Gescom. Elegí la zona (el día de visita figura entre paréntesis), cambiá la frecuencia y la fecha de primera visita del cliente. Lo que cambies se guarda solo y queda marcado; Gescom no se modifica hasta que se cargue el Excel.</div></div>
         <button class="sec" id="fqExcel" onclick="fqExcel()" style="display:none">Descargar Excel de cambios</button></div>
       <div class="filtros" style="margin-bottom:10px">
         <label id="fqVendBox" style="display:none">Vendedor <select id="fqVend" onchange="cargarFrec()"></select></label>
@@ -1193,7 +1193,7 @@ function actualizar(){
   if (esAdmin()) { const m = { vAdm: cargarAdm, vCarteles: cargarCarteles, vRepo: cargarRepo, vArticulos: artBuscar, vUsuarios: cargarUsuarios, vFrec: cargarFrec, vEvo: cargarEvo }[vistaActual]; if (m) { m(); return; } }
   if (getRol() === 'vend') { if (vistaActual === 'vFrec') cargarFrec(); else cargarRutaVend(RV && RV.dia, RV && RV.ruta); return; }
   if (getRol() === 'enc' || getRol() === 'bod') { if (vistaActual === 'vArticulos') artBuscar(); else if (vistaActual === 'vEvo') cargarEvo(); else cargarDeposito(true); return; }
-  if (getRol() === 'adm') { if (vistaActual === 'vCarteles') cargarCarteles(); else if (vistaActual === 'vRepo') cargarRepo(); else cargarAdm(); return; }
+  if (getRol() === 'adm') { if (vistaActual === 'vCarteles') cargarCarteles(); else if (vistaActual === 'vRepo') cargarRepo(); else if (vistaActual === 'vFrec') cargarFrec(); else cargarAdm(); return; }
   cargar(true);
   if (vistaActual === 'vMarcas') cargarMarcas(true);
   if (vistaActual === 'vStock') cargarStock(true);
@@ -2646,7 +2646,7 @@ const FQ_ETIQ = { Semanal: 'Semanal', Cada2Semanas: 'Quincenal', Cada4Semanas: '
 const fqBase = () => getRol() === 'vend' ? '/api/vendedor/frecuencia' : '/api/seguimiento-clientes/frecuencia';
 const fqQ = () => getRol() === 'vend' ? '' : 'vendedor=' + encodeURIComponent($('#fqVend').value);
 async function cargarFrec(){
-  const sup = getRol() === 'sup';
+  const sup = getRol() !== 'vend';
   $('#fqVendBox').style.display = sup ? '' : 'none'; $('#fqExcel').style.display = sup ? '' : 'none';
   if (sup && !$('#fqVend').options.length) {
     try {
@@ -2657,7 +2657,11 @@ async function cargarFrec(){
   $('#tFrec').innerHTML = '<div class="vacio">Cargando…</div>';
   try {
     FQ = await api(fqBase() + (fqQ() ? '?' + fqQ() : ''));
-    const zonas = [...new Map(FQ.clientes.map(c => [c.ruta, c.ruta_nombre ? c.ruta + ' · ' + c.ruta_nombre : c.ruta])).entries()];
+    const diasZona = {};
+    FQ.clientes.forEach(c => { (diasZona[c.ruta] = diasZona[c.ruta] || new Set()); c.dias.forEach(d => diasZona[c.ruta].add(d)); });
+    const ordenDias = ['lunes','martes','miercoles','jueves','viernes','sabado','domingo'];
+    const etqDias = r => { const l = ordenDias.filter(d => diasZona[r] && diasZona[r].has(d)).map(fqDiaLabel); return l.length ? ' (' + l.join(' y ') + ')' : ''; };
+    const zonas = [...new Map(FQ.clientes.map(c => [c.ruta, (c.ruta_nombre ? c.ruta + ' · ' + c.ruta_nombre : c.ruta) + etqDias(c.ruta)])).entries()];
     const ant = $('#fqZona').value;
     $('#fqZona').innerHTML = '<option value="">Todas</option>' + zonas.map(z => `<option value="${esc(z[0])}">${esc(z[1] || '(sin zona)')}</option>`).join('');
     if (zonas.some(z => z[0] === ant)) $('#fqZona').value = ant;
@@ -2671,26 +2675,25 @@ function renderFrec(){
   const z = $('#fqZona').value, ff = $('#fqFiltro').value, q = $('#fqBuscar').value.trim().toLowerCase(), solo = $('#fqCamb').checked;
   const fs = FQ.clientes.filter(c => (!z || c.ruta === z) && (!ff || c.frec === ff) && (!solo || c.cambio) && (!q || (c.nombre + ' ' + c.codigo).toLowerCase().includes(q)));
   const camb = FQ.clientes.filter(c => c.cambio).length;
-  $('#fqNota').innerHTML = FQ.vendedor.codigo + ' · ' + esc(FQ.vendedor.nombre) + ' · ' + FQ.clientes.length + ' clientes · <b style="color:var(--aten)">' + camb + ' con cambios</b>' + (FQ.tieneFecha ? '' : ' · <b style="color:var(--mal)">No se encontró la columna de fecha de primera visita en Gescom</b>');
+  $('#fqNota').innerHTML = FQ.vendedor.codigo + ' · ' + esc(FQ.vendedor.nombre) + ' · ' + FQ.clientes.length + ' clientes · <b style="color:var(--aten)">' + camb + ' con cambios</b>' + (FQ.tieneFecha ? '' : ' · <b style="color:var(--mal)">No se encontró la columna de fecha de primera visita en Gescom</b>') +
+    (FQ.noReconocidos && FQ.noReconocidos.length ? ' · <b style="color:var(--mal)">Valores de frecuencia de Gescom sin reconocer: ' + esc(FQ.noReconocidos.join(', ')) + ' (columna ' + esc(FQ.columna) + ')</b>' : '');
   if (!fs.length) { $('#tFrec').innerHTML = '<div class="vacio">Sin clientes para estos filtros.</div>'; return; }
-  const dias = ['lunes','martes','miercoles','jueves','viernes','sabado'];
-  $('#tFrec').innerHTML = '<table><thead><tr><th class="txt">Zona</th><th>Orden</th><th>Cód.</th><th class="txt">Cliente</th><th class="txt">Día</th><th class="txt">Frecuencia</th><th class="txt">Primera visita</th><th class="txt">Estado</th></tr></thead><tbody>' +
+  $('#tFrec').innerHTML = '<table><thead><tr><th class="txt">Zona</th><th>Orden</th><th>Cód.</th><th class="txt">Cliente</th><th class="txt">Frecuencia</th><th class="txt">Primera visita</th><th class="txt">Estado</th></tr></thead><tbody>' +
     fs.map(c => {
       const k = FQ.clientes.indexOf(c);
-      const unico = c.dias.length === 1;
-      const selDia = unico ? `<select onchange="fqCambio(${k},'dia',this.value)">${dias.map(d => `<option value="${d}"${c.dia === d ? ' selected' : ''}>${fqDiaLabel(d)}</option>`).join('')}</select>` : esc(c.dias.map(fqDiaLabel).join(', ') || '—');
-      const selFrec = `<select onchange="fqCambio(${k},'frec',this.value)">${Object.keys(FQ_ETIQ).map(f => `<option value="${f}"${c.frec === f ? ' selected' : ''}>${FQ_ETIQ[f]}</option>`).join('')}</select>`;
+      const raro = !FQ_ETIQ[c.frec] ? `<option value="${esc(c.frec)}" selected disabled>${esc(c.frec)} (Gescom)</option>` : '';
+      const selFrec = `<select onchange="fqCambio(${k},'frec',this.value)">${raro}${Object.keys(FQ_ETIQ).map(f => `<option value="${f}"${c.frec === f ? ' selected' : ''}>${FQ_ETIQ[f]}</option>`).join('')}</select>`;
       const fecha = c.frec === 'Semanal' ? '<span class="sub">—</span>' : `<input type="date" value="${esc(c.fecha || '')}" onchange="fqCambio(${k},'fecha',this.value)">`;
       let est = c.cambio ? '<span class="tag av">Cambiado</span> <a href="#" onclick="fqRestaurar(' + k + ');return false">deshacer</a>' : '';
       if (c.frec !== 'Semanal' && !c.fecha) est += ' <span class="tag av">Falta fecha</span>';
-      else if (c.frec !== 'Semanal' && c.fecha && unico && fqDiaDeFecha(c.fecha) !== c.dia) est += ' <span class="tag av">La fecha cae ' + fqDiaLabel(fqDiaDeFecha(c.fecha)) + '</span>';
-      return `<tr><td class="txt">${esc(c.ruta_nombre ? c.ruta + ' · ' + c.ruta_nombre : c.ruta)}</td><td>${c.orden ?? ''}</td><td>${esc(c.codigo)}</td><td class="txt">${esc(c.nombre)}<div class="sub">${esc(c.direccion)}</div></td><td class="txt">${selDia}</td><td class="txt">${selFrec}</td><td class="txt">${fecha}</td><td class="txt">${est}</td></tr>`;
+      else if (c.frec !== 'Semanal' && c.fecha && c.dias.length && !c.dias.includes(fqDiaDeFecha(c.fecha))) est += ' <span class="tag av">La fecha cae ' + fqDiaLabel(fqDiaDeFecha(c.fecha)) + ' y se visita ' + c.dias.map(fqDiaLabel).join(' y ') + '</span>';
+      return `<tr><td class="txt">${esc(c.ruta_nombre ? c.ruta + ' · ' + c.ruta_nombre : c.ruta)}</td><td>${c.orden ?? ''}</td><td>${esc(c.codigo)}</td><td class="txt">${esc(c.nombre)}<div class="sub">${esc(c.direccion)}</div></td><td class="txt">${selFrec}</td><td class="txt">${fecha}</td><td class="txt">${est}</td></tr>`;
     }).join('') + '</tbody></table>';
 }
 async function fqCambio(k, campo, valor){
   const c = FQ.clientes[k]; c[campo] = valor || null;
   try {
-    const body = { id: c.id, ruta: c.ruta, frecuencia: c.frec, fecha: c.fecha, dia: c.dia, vendedor: FQ.vendedor.codigo };
+    const body = { id: c.id, ruta: c.ruta, frecuencia: c.frec, fecha: c.fecha, vendedor: FQ.vendedor.codigo };
     const j = await api(fqBase(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     c.cambio = j.cambio;
     if (c.frec === 'Semanal') c.fecha = null;
