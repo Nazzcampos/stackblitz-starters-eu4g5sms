@@ -2084,7 +2084,7 @@ app.get('/api/seguimiento-clientes/frecuencia/excel', controlSupAdm, async (req,
             for (const c of (await frecClientes(cod)).filter(x => x.cambio)) {
                 const flags = DIAS.map(d => c.flags[d]);
                 const aviso = c.frec !== 'Semanal' && c.fecha && c.dias.length && !c.dias.includes(diaDeFecha(c.fecha)) ? 'La fecha cae ' + dlab(diaDeFecha(c.fecha)) + ' y el cliente se visita ' + c.dias.map(dlab).join(' y ') : (c.frec !== 'Semanal' && !c.fecha ? 'Falta fecha de primera visita' : '');
-                const fuerza = /^principal$/i.test(c.fuerza) ? '1' : c.fuerza;
+                const fuerza = String(c.fuerza || '').split(',').map(x => x.trim()).filter(Boolean).map(x => /^principal$/i.test(x) ? '1' : /^georgalos$/i.test(x) ? '2' : x).join(', '); // 1 = Pepsico (Principal), 2 = Georgalos
                 asign.push([Number(c.codigo) || c.codigo, c.nombre, c.direccion, c.ruta, c.orden || 1, ...flags, c.frec, fuerza,
                     c.frec !== 'Semanal' && c.fecha ? { v: serialExcel(c.fecha), s: ESTILO.fecha } : '']);
                 resumen.push([sinCeros(cod), c.codigo, c.nombre, c.ruta_nombre ? c.ruta + ' - ' + c.ruta_nombre : c.ruta, fl(c.g.frec), fl(c.frec), c.g.fecha || '', c.frec === 'Semanal' ? '' : (c.fecha || ''), c.dias.map(dlab).join(' y '), aviso]);
