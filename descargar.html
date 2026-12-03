@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Descargar BeniQ para Android</title>
+<style>
+  :root{--fondo:#080E1B;--panel:#111C30;--borde:#22304B;--texto:#E8EEFB;--gris:#8A9AB8;--azul:#287BFF;--cian:#27C8F5}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:Inter,"Segoe UI",Roboto,Arial,sans-serif;background:radial-gradient(900px 500px at 80% -10%,rgba(40,123,255,.25),transparent 60%),var(--fondo);color:var(--texto);display:flex;align-items:center;justify-content:center;padding:20px}
+  .c{width:100%;max-width:460px;background:var(--panel);border:1px solid var(--borde);border-radius:22px;padding:28px 24px;text-align:center}
+  h1{margin:6px 0 4px;font-size:26px}h1 b{color:var(--cian)}
+  .l{color:var(--gris);font-size:12px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 18px}
+  p{color:#B7C4DE;line-height:1.5;font-size:15px}
+  a.btn{display:block;margin:20px 0 8px;background:var(--azul);color:#fff;text-decoration:none;font-weight:700;font-size:18px;padding:16px;border-radius:14px}
+  .tam{color:var(--gris);font-size:13px;min-height:18px}
+  ol{text-align:left;color:#B7C4DE;font-size:14.5px;line-height:1.55;padding-left:22px;margin:22px 0 0}
+  li{margin-bottom:8px}
+  .volver{display:inline-block;margin-top:14px;color:var(--gris);font-size:13px}
+</style>
+</head>
+<body>
+<div class="c">
+  <h1>Beni<b>Q</b></h1>
+  <div class="l">Logistics &amp; Operations</div>
+  <p>Descargá la app para tu celular Android e ingresá con tu PIN.</p>
+  <a class="btn" id="btn" href="/beniq.apk">Descargar la app</a>
+  <div class="tam" id="tam"></div>
+  <ol>
+    <li>Tocá <b>Descargar la app</b> y esperá a que termine.</li>
+    <li>Abrí el archivo descargado (en las notificaciones o en la carpeta <b>Descargas</b>).</li>
+    <li>Si el celular lo pide, permití <b>instalar apps de esta fuente</b> y volvé atrás.</li>
+    <li>Tocá <b>Instalar</b> y después <b>Abrir</b>.</li>
+  </ol>
+  <a class="volver" href="/">Volver al ingreso</a>
+</div>
+<script>
+fetch('/beniq.apk', { method: 'HEAD' }).then(r => {
+  if (!r.ok) { document.getElementById('tam').textContent = 'La app todavía no está disponible. Avisale al administrador.'; return; }
+  const n = Number(r.headers.get('content-length') || 0);
+  if (n) document.getElementById('tam').textContent = 'Tamaño: ' + (n / 1048576).toFixed(0) + ' MB';
+}).catch(() => {});
+</script>
+</body>
+</html>

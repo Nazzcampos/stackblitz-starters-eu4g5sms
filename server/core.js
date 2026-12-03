@@ -10,6 +10,15 @@ app.get('/admin.html', (req, res) => res.sendFile(path.join(__dirname, '..', 'ad
 app.use('/public', express.static(path.join(__dirname, '..', 'public')));
 app.get('/deposito.html', (req, res) => res.sendFile(path.join(__dirname, '..', 'deposito.html')));
 app.get('/acompanante.html', (req, res) => res.sendFile(path.join(__dirname, '..', 'acompanante.html')));
+
+// Descarga de la app Android (APK): el archivo va en public/app/beniq.apk
+app.get('/descargar', (req, res) => res.sendFile(path.join(__dirname, '..', 'descargar.html')));
+app.get('/beniq.apk', (req, res) => {
+    const f = path.join(__dirname, '..', 'public', 'app', 'beniq.apk');
+    res.download(f, 'BeniQ.apk', { headers: { 'Content-Type': 'application/vnd.android.package-archive' } }, err => {
+        if (err && !res.headersSent) res.status(404).send('El archivo todavía no está disponible. Avisale al administrador.');
+    });
+});
 const PORT = process.env.PORT || 3000;
 
 // Render usa un proxy: así req.ip es la IP real del cliente
