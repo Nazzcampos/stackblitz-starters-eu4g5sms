@@ -512,7 +512,7 @@
     <div class="card" id="dCardGrid" style="display:none">
       <div class="c-titulo">CARTELERA DE LA SEMANA</div>
       <div class="top" style="margin-top:8px">
-        <div class="sub">Lunes a viernes, total semanal y acumulado del mes</div>
+        <div class="sub">Lunes a viernes (solo los días del mes elegido), total semanal y acumulado del mes</div>
         <button class="sec" onclick="exportar('dGrid','deposito_cartelera_semana')">Descargar Excel</button>
       </div>
       <div class="tw" id="tDGrid"></div>
@@ -1917,15 +1917,24 @@ const nomBod = b => b === 'BIDO' ? 'BIDO' : b.charAt(0) + b.slice(1).toLowerCase
 const diaCorto = f => f.slice(8,10) + '/' + f.slice(5,7);
 const DIAS_CORTO = ['Lun','Mar','Mié','Jue','Vie'];
 
+// Semanas del mes (lunes a viernes) con SOLO los días que pertenecen al mes elegido:
+// la semana del 30/11 al 04/12 queda partida en "5º SEM (30/11)" en noviembre y "1º SEM (01/12 al 04/12)" en diciembre.
 function depSemanas(mes){
   const [a, m] = mes.split('-').map(Number), out = [];
   const d = new Date(Date.UTC(a, m - 1, 1));
+  let sem = null;
   while (d.getUTCMonth() === m - 1) {
-    if (d.getUTCDay() === 1) out.push([0,1,2,3,4].map(i => new Date(d.getTime() + i * 864e5).toISOString().slice(0, 10)));
+    const dow = d.getUTCDay();
+    if (dow >= 1 && dow <= 5) {
+      if (dow === 1 || !sem) { sem = []; out.push(sem); }
+      sem.push(d.toISOString().slice(0, 10));
+    } else sem = null;
     d.setUTCDate(d.getUTCDate() + 1);
   }
   return out;
 }
+const depDiaNombre = f => DIAS_CORTO[(new Date(f + 'T12:00:00Z').getUTCDay() + 6) % 7] || '';
+const depSemEtiq = (w, i) => `${i + 1}º SEM (${w.length > 1 ? diaCorto(w[0]) + ' al ' + diaCorto(w[w.length - 1]) : diaCorto(w[0])})`;
 // minutos de cada día y bodeguista: lo corregido a mano pisa lo de Gescom
 function depMinutosMapa(){
   const m = new Map();
@@ -1961,7 +1970,7 @@ async function cargarDeposito(refresh){
   CART = j;
   const sems = depSemanas(mes);
   const prev = $('#dSem').value;
-  $('#dSem').innerHTML = sems.map((w, i) => `<option value="${i}">${i + 1}º SEM (${diaCorto(w[0])} al ${diaCorto(w[4])})</option>`).join('');
+  $('#dSem').innerHTML = sems.map((w, i) => `<option value="${i}">${depSemEtiq(w, i)}</option>`).join('');
   const conDatos = [...new Set(j.dias.map(r => r.f))].sort();
   const hoy = hoyAR();
   const ultimo = conDatos[conDatos.length - 1] || (hoy.slice(0, 7) === mes ? hoy : mes + '-01');
@@ -2037,7 +2046,7 @@ function renderDeposito(){
           ...porDia.map((a, i) => sinDatos(dias[i]) ? '' : fmt(fn(a))), fmt(fn(sem))]);
       });
     });
-    const hdr = ['PICKEADOR','INDICADOR','OBJETIVO','ACUM. MES', ...dias.map((f, i) => DIAS_CORTO[i].toUpperCase() + ' ' + diaCorto(f)), 'SEMANAL'];
+    const hdr = ['PICKEADOR','INDICADOR','OBJETIVO','ACUM. MES', ...dias.map(f => depDiaNombre(f).toUpperCase() + ' ' + diaCorto(f)), 'SEMANAL'];
     $('#tDGrid').innerHTML = tabla('dGrid', hdr, rows, { txtCols: [0, 1] });
   }
 
