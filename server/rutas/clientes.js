@@ -2099,6 +2099,130 @@ app.get('/api/seguimiento-clientes/frecuencia/excel', controlSupAdm, async (req,
     }
 });
 
+// =====================================================================
+//  RELEVAMIENTO DE TELÉFONOS (módulo PROVISORIO): cada vendedor carga el teléfono de cada cliente de su ruta y el supervisor
+//  sigue el avance por vendedor. Se guarda en clientes_telefono (Gescom no se toca). Un cliente es UNA fila (cliente_id), sin
+//  importar en cuántas zonas esté. "No tiene teléfono" cuenta como cliente resuelto.
+//  Para apagarlo cuando termine el relevamiento: variable TELEFONOS_ACTIVO=0 en Render (los datos cargados quedan guardados).
+// =====================================================================
+const telActivo = () => String(process.env.TELEFONOS_ACTIVO == null ? '1' : process.env.TELEFONOS_ACTIVO).trim() !== '0';
+const telVigente = (req, res, next) => telActivo() ? next() : res.status(410).json({ error: 'El relevamiento de teléfonos ya terminó.' });
+let tablaTelLista = false;
+async function asegurarTablaTel() {
+    if (!db) throw new Error('La base propia (Supabase) no está configurada.');
+    if (tablaTelLista) return;
+    await db.query(`CREATE TABLE IF NOT EXISTS clientes_telefono (
+        cliente_id text PRIMARY KEY, cliente_codigo text, vendedor text, telefono text, sin_telefono boolean NOT NULL DEFAULT false,
+        creado timestamptz NOT NULL DEFAULT now(), actualizado timestamptz NOT NULL DEFAULT now())`);
+    tablaTelLista = true;
+}
+// Teléfono: se guardan los dígitos (con "+" si lo escribieron). Entre 8 y 15 dígitos.
+function limpiarTel(t) {
+    const s = String(t == null ? '' : t).trim(), d = s.replace(/\D/g, '');
+    if (d.length < 8 || d.length > 15) return null;
+    return (s.startsWith('+') ? '+' : '') + d;
+}
+const cacheTelCli = new Map(); // vendedor -> { t, lista }  (la lista de clientes de Gescom casi no cambia: 2 minutos de caché)
+async function telClientes(cod) {
+    const k = sinCeros(cod), c = cacheTelCli.get(k);
+    if (c && Date.now() - c.t < 120000) return c.lista;
+    const lista = (await clientesDelVendedor(cod)).sort((a, b) => String(a.ruta).localeCompare(String(b.ruta), 'es', { numeric: true }) || ordenGescom(a, b));
+    cacheTelCli.set(k, { t: Date.now(), lista });
+    return lista;
+}
+async function telGuardados(ids) {
+    await asegurarTablaTel();
+    if (!ids.length) return new Map();
+    const r = await db.query(`SELECT cliente_id, telefono, sin_telefono, actualizado FROM clientes_telefono WHERE cliente_id = ANY($1::text[])`, [ids]);
+    return new Map(r.rows.map(x => [x.cliente_id, x]));
+}
+async function telGet(cod, res) {
+    try {
+        const lista = await telClientes(cod);
+        const g = await telGuardados(lista.map(c => c.id));
+        const clientes = lista.map(c => { const x = g.get(c.id); return { id: c.id, codigo: c.codigo, nombre: c.nombre, direccion: c.direccion, ruta: c.ruta, ruta_nombre: c.ruta_nombre, dias: c.dias, orden: c.orden,
+            telefono: x && x.telefono || '', sin: !!(x && x.sin_telefono) }; });
+        res.json({ vendedor: { codigo: sinCeros(cod), nombre: (await nombreVendedor(cod)) || '' }, clientes });
+    } catch (err) {
+        console.error('❌ [clientes] Teléfonos:', err.message);
+        res.status(500).json({ error: err.message });
+    }
+}
+app.get('/api/gestion/telefonos-estado', (req, res) => res.json({ activo: telActivo() }));
+app.get('/api/vendedor/telefonos', controlVendedor, telVigente, (req, res) => telGet(req.vendedor, res));
+app.post('/api/vendedor/telefonos', controlVendedor, telVigente, async (req, res) => {
+    try {
+        const b = req.body || {}, id = String(b.id || '');
+        const cli = (await telClientes(req.vendedor)).find(c => c.id === id);
+        if (!cli) return res.status(400).json({ error: 'El cliente no está en tu ruta' });
+        await asegurarTablaTel();
+        const sin = b.sin === true;
+        const crudo = String(b.telefono == null ? '' : b.telefono).trim();
+        if (!sin && !crudo) { // casillero vacío: se borra lo cargado
+            await db.query(`DELETE FROM clientes_telefono WHERE cliente_id = $1`, [id]);
+            return res.json({ exito: true, telefono: '', sin: false });
+        }
+        const tel = sin ? null : limpiarTel(crudo);
+        if (!sin && !tel) return res.status(400).json({ error: 'Número inválido: escribí entre 8 y 15 números (con característica, sin 0 ni 15).' });
+        await db.query(`INSERT INTO clientes_telefono (cliente_id, cliente_codigo, vendedor, telefono, sin_telefono, creado, actualizado) VALUES ($1,$2,$3,$4,$5, now(), now())
+            ON CONFLICT (cliente_id) DO UPDATE SET cliente_codigo = EXCLUDED.cliente_codigo, vendedor = EXCLUDED.vendedor, telefono = EXCLUDED.telefono,
+            sin_telefono = EXCLUDED.sin_telefono, actualizado = now()`, [id, cli.codigo, sinCeros(req.vendedor), tel, sin]);
+        res.json({ exito: true, telefono: tel || '', sin });
+    } catch (err) {
+        console.error('❌ [clientes] Guardando teléfono:', err.message);
+        res.status(500).json({ error: err.message });
+    }
+});
+// Supervisor: avance por vendedor (con lo cargado cada uno de los últimos 7 días) y detalle de uno
+app.get('/api/seguimiento-clientes/telefonos/resumen', controlSupAdm, telVigente, async (req, res) => {
+    try {
+        await asegurarTablaTel();
+        const r = await db.query(`SELECT cliente_id, (telefono IS NOT NULL) AS tiene, sin_telefono AS sin, actualizado,
+            to_char(creado AT TIME ZONE 'America/Argentina/Buenos_Aires', 'YYYY-MM-DD') AS dia FROM clientes_telefono`);
+        const g = new Map(r.rows.map(x => [x.cliente_id, x]));
+        const hoy = hoyAR(), dias = [];
+        for (let i = 6; i >= 0; i--) dias.push(new Date(new Date(hoy + 'T12:00:00Z').getTime() - i * 864e5).toISOString().slice(0, 10));
+        const filas = [];
+        for (const cod of codigosVendedores()) {
+            const lista = await telClientes(cod);
+            let con = 0, sin = 0, ultima = null; const porDia = dias.map(() => 0);
+            for (const c of lista) {
+                const x = g.get(c.id); if (!x) continue;
+                if (x.tiene) con++; else if (x.sin) sin++;
+                if (!ultima || x.actualizado > ultima) ultima = x.actualizado;
+                const k = dias.indexOf(x.dia); if (k >= 0) porDia[k]++;
+            }
+            filas.push({ codigo: sinCeros(cod), nombre: (await nombreVendedor(cod)) || '', total: lista.length, con, sin, pend: lista.length - con - sin,
+                pct: lista.length ? (con + sin) * 100 / lista.length : 0, ultima, porDia });
+        }
+        res.json({ dias, hoy, filas });
+    } catch (err) {
+        console.error('❌ [clientes] Resumen de teléfonos:', err.message);
+        res.status(500).json({ error: err.message });
+    }
+});
+app.get('/api/seguimiento-clientes/telefonos', controlSupAdm, telVigente, (req, res) => { const v = codVendFrec(req); return v ? telGet(v, res) : res.status(400).json({ error: 'Elegí un vendedor' }); });
+app.get('/api/seguimiento-clientes/telefonos/excel', controlSupAdm, telVigente, async (req, res) => {
+    try {
+        const v = String(req.query.vendedor || 'todos');
+        const lista = v === 'todos' ? codigosVendedores() : codigosVendedores().filter(c => sinCeros(c) === sinCeros(v));
+        if (!lista.length) return res.status(400).json({ error: 'Vendedor inválido' });
+        const filas = [['Vendedor', 'Zona', 'Día de visita', 'Cód. cliente', 'Cliente', 'Dirección', 'Teléfono', 'Estado']];
+        for (const cod of lista) {
+            const cl = await telClientes(cod), g = await telGuardados(cl.map(c => c.id)), nv = (await nombreVendedor(cod)) || '';
+            for (const c of cl) {
+                const x = g.get(c.id), tel = x && x.telefono || '';
+                filas.push([sinCeros(cod) + (nv ? ' - ' + nv : ''), c.ruta_nombre ? c.ruta + ' - ' + c.ruta_nombre : c.ruta, c.dias.map(d => DIA_ETIQ[d]).join(' y '), c.codigo, c.nombre, c.direccion, tel,
+                    tel ? 'Con teléfono' : (x && x.sin_telefono ? 'No tiene' : 'Pendiente')]);
+            }
+        }
+        enviarXlsx(res, `telefonos_clientes_${v === 'todos' ? 'vendedores' : 'vendedor_' + sinCeros(v)}_${hoyAR()}.xlsx`, crearXlsx([{ nombre: 'Teléfonos', filas, anchos: [28, 24, 16, 12, 34, 30, 18, 14] }]));
+    } catch (err) {
+        console.error('❌ [clientes] Excel de teléfonos:', err.message);
+        res.status(500).json({ error: 'No se pudo generar el Excel: ' + err.message });
+    }
+});
+
 console.log('📊 Módulo provisorio de seguimiento de clientes y cobertura de marcas activo en /clientes');
 
 module.exports = {};

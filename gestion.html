@@ -38,7 +38,19 @@
   .tab:hover{background:var(--panel2);filter:none}
   .tab.on{background:var(--afh);border-color:rgba(40,123,255,.45);color:#fff}
   .tab.on svg{color:var(--azul2)}
-  .app.min .tab span,.app.min .bt,.app.min .menuh span,.app.min .camion{display:none}
+  .app.min .tab span,.app.min .bt,.app.min .menuh span,.app.min .camion,.app.min .tab .nuevo{display:none}
+  .nuevo{background:linear-gradient(135deg,#FFB83F,#F05265);color:#fff;font-size:10px;font-weight:800;letter-spacing:.06em;padding:2px 7px;border-radius:999px;margin-left:auto;line-height:1.4;animation:nuevoLat 1.8s ease-in-out infinite}
+  h2 .nuevo{margin-left:8px;vertical-align:middle;font-size:11px}
+  @keyframes nuevoLat{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+  .tl-bar{height:12px;background:var(--fondo);border:1px solid var(--borde);border-radius:999px;overflow:hidden}.tl-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--azul2),#18D6A0);border-radius:999px;transition:width .4s}
+  .tl-prog{margin:12px 0 14px}.tl-prog b{font-size:15px}
+  .tl-f{display:grid;grid-template-columns:70px 1fr 330px 120px;gap:10px 14px;align-items:center;padding:10px 6px;border-bottom:1px solid var(--borde)}
+  .tl-f.ok{background:rgba(24,214,160,.06)}
+  .tl-n small{display:block;color:var(--gris);font-size:12px;margin-top:2px}
+  .tl-i{display:flex;gap:10px;align-items:center}.tl-i input[type=tel]{flex:1;min-width:0;font-size:16px}
+  .tl-s{font-size:12px;color:var(--gris);display:flex;gap:5px;align-items:center;white-space:nowrap}
+  .tl-e{font-size:12px;color:var(--gris)}.tl-e.ok{color:var(--ok);font-weight:600}.tl-e.mal{color:var(--mal)}
+  @media(max-width:760px){.tl-f{grid-template-columns:1fr;gap:6px}.tl-i{flex-wrap:wrap}}
   .app.min .menuh{justify-content:center}
   .camion{flex:none;margin-top:auto;opacity:.9;padding-top:16px}
   @media(max-height:900px){.camion{display:none}}
@@ -259,6 +271,8 @@
       <button class="tab" data-roles="sup" data-vista="vRechazos" title="Rechazos"><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Rechazos</span></button>
       <button class="tab" data-roles="vend" data-vista="vVend" title="Mi ruta"><svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8a4 4 0 0 0 0-8H8a4 4 0 0 1 0-8h8"/></svg><span>Mi ruta</span></button>
       <button class="tab" data-roles="sup vend adm" data-vista="vFrec" title="Frecuencia"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg><span>Frecuencia</span></button>
+      <button class="tab" data-roles="vend" data-vista="vTel" title="Teléfonos de clientes"><svg class="i" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg><span>Teléfonos</span><b class="nuevo">NEW</b></button>
+      <button class="tab" data-roles="sup" data-vista="vTelSup" title="Seguimiento de teléfonos"><svg class="i" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg><span>Teléfonos</span><b class="nuevo">NEW</b></button>
       <button class="tab" data-roles="bod enc" data-vista="vDeposito" title="Indicadores de depósito"><svg class="i" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg><span>Indicadores</span></button>
       <button class="tab" data-roles="bod enc" data-vista="vArticulos" title="Artículos"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span>Artículos</span></button>
       <button class="tab" data-roles="adm" data-vista="vAdm" title="Resúmenes de cuenta"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span>Resúmenes de cuenta</span></button>
@@ -623,6 +637,32 @@
       </div>
       <div class="sub" id="fqNota" style="margin-bottom:8px"></div>
       <div class="tabla" id="tFrec"></div>
+    </div>
+  </section>
+  <section class="vista" id="vTel">
+    <div class="card">
+      <div class="top"><div><h2>Teléfonos de mis clientes <span class="nuevo">NEW</span></h2>
+        <div class="sub">Relevamiento provisorio: cargá el teléfono de cada cliente de tu ruta, con característica y sin 0 ni 15 (ej: 2323 456789). Se guarda solo al salir del casillero. Si el cliente no tiene teléfono, tildá “No tiene”.</div></div></div>
+      <div class="tl-prog"><div id="tlTxt" style="margin-bottom:6px"></div><div class="tl-bar"><i id="tlBar" style="width:0"></i></div></div>
+      <div class="filtros" style="margin-bottom:6px">
+        <label>Zona <select id="tlZona" onchange="renderTel()"></select></label>
+        <label>Mostrar <select id="tlFiltro" onchange="renderTel()"><option value="">Todos</option><option value="p">Pendientes</option><option value="h">Ya cargados</option></select></label>
+        <label>Buscar <input id="tlBuscar" oninput="renderTel()" placeholder="Cliente o código" style="width:170px"></label>
+      </div>
+      <div id="tlLista"></div>
+    </div>
+  </section>
+  <section class="vista" id="vTelSup">
+    <div class="card">
+      <div class="top"><div><h2>Seguimiento de teléfonos <span class="nuevo">NEW</span></h2>
+        <div class="sub">Avance de cada vendedor en el relevamiento de teléfonos de sus clientes. “No tiene” cuenta como cliente resuelto. Las columnas de fechas muestran cuántos números cargó cada uno ese día.</div></div>
+        <button class="sec" onclick="bajarArchivo('/api/seguimiento-clientes/telefonos/excel?vendedor=todos','telefonos_clientes.xlsx')">Descargar Excel</button></div>
+      <div class="tl-prog"><div id="tsTxt" style="margin-bottom:6px"></div><div class="tl-bar"><i id="tsBar" style="width:0"></i></div></div>
+      <div class="tw" id="tTelSup"></div>
+    </div>
+    <div class="card" id="tsDetCard" style="display:none">
+      <div class="top"><div><h2 id="tsDetTit"></h2><div class="sub">Clientes que todavía no tienen teléfono cargado.</div></div><button class="sec" onclick="$('#tsDetCard').style.display='none'">Cerrar</button></div>
+      <div class="tw" id="tTelDet"></div>
     </div>
   </section>
   <section class="vista" id="vUsuarios">
@@ -1113,7 +1153,7 @@ setInterval(tickReloj, 30000); tickReloj();
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => $('#app').classList.remove('abierto')));
 
 // Arranque según el perfil
-const GRUPOS_MENU = [['Ventas', 'vVend vClientes vMarcas vCombos vCCC vRuteo vRechazos vFrec'], ['Depósito', 'vStock vDeposito vEvo vArticulos'], ['Administración', 'vAdm vCarteles vRepo vUsuarios']];
+const GRUPOS_MENU = [['Ventas', 'vVend vClientes vMarcas vCombos vCCC vRuteo vRechazos vFrec vTel vTelSup'], ['Depósito', 'vStock vDeposito vEvo vArticulos'], ['Administración', 'vAdm vCarteles vRepo vUsuarios']];
 function armarMenuGrupos(){
   const nav = document.querySelector('.tabs');
   GRUPOS_MENU.forEach(([nombre, vistas]) => {
@@ -1133,7 +1173,7 @@ function plegarGrupos(){
   });
 }
 armarMenuGrupos();
-function iniciar(){ iniciarBase(); plegarGrupos(); }
+function iniciar(){ iniciarBase(); plegarGrupos(); telEstado(); }
 function iniciarBase(){
   $('#login').style.display = 'none';
   const rol = getRol(), sup = rol === 'sup', adm = rol === 'adm', bod = rol === 'bod', enc = rol === 'enc' || bod;
@@ -1180,6 +1220,8 @@ document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () =>
   if (vistaActual === 'vCombos' && !COMB) cargarCombos(false);
     if (vistaActual === 'vCCC' && !CCC) cargarCCC(false);
   if (vistaActual === 'vFrec') cargarFrec();
+  if (vistaActual === 'vTel') cargarTel();
+  if (vistaActual === 'vTelSup') cargarTelSup();
   if (vistaActual === 'vUsuarios') cargarUsuarios();
   if (vistaActual === 'vEvo') cargarEvo();
   if (vistaActual === 'vCarteles') cargarCarteles();
@@ -1190,6 +1232,8 @@ document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () =>
 }));
 
 function actualizar(){
+  if (vistaActual === 'vTel') { cargarTel(); return; }
+  if (vistaActual === 'vTelSup') { cargarTelSup(); return; }
   if (esAdmin()) { const m = { vAdm: cargarAdm, vCarteles: cargarCarteles, vRepo: cargarRepo, vArticulos: artBuscar, vUsuarios: cargarUsuarios, vFrec: cargarFrec, vEvo: cargarEvo }[vistaActual]; if (m) { m(); return; } }
   if (getRol() === 'vend') { if (vistaActual === 'vFrec') cargarFrec(); else cargarRutaVend(RV && RV.dia, RV && RV.ruta); return; }
   if (getRol() === 'enc' || getRol() === 'bod') { if (vistaActual === 'vArticulos') artBuscar(); else if (vistaActual === 'vEvo') cargarEvo(); else cargarDeposito(true); return; }
@@ -2715,6 +2759,97 @@ async function fqRestaurar(k){
   catch(e) { if (e.message !== 'sin PIN') alert(e.message); }
 }
 const fqExcel = () => bajarArchivo('/api/seguimiento-clientes/frecuencia/excel?vendedor=todos', 'frecuencia_cambios.xlsx');
+
+// ---------- Teléfonos de clientes (módulo provisorio) ----------
+// Para apagarlo: variable TELEFONOS_ACTIVO=0 en Render; las pestañas desaparecen solas.
+async function telEstado(){
+  try {
+    const j = await (await fetch('/api/gestion/telefonos-estado')).json();
+    if (!j.activo) { document.querySelectorAll('.tab[data-vista="vTel"],.tab[data-vista="vTelSup"]').forEach(t => t.style.display = 'none'); plegarGrupos(); }
+  } catch(e) {}
+}
+let TL = null;
+const tlHecho = c => !!(c.sin || c.telefono);
+const tlZonaEtq = c => c.ruta_nombre ? c.ruta + ' · ' + c.ruta_nombre : (c.ruta || '(sin zona)');
+async function cargarTel(){
+  $('#tlLista').innerHTML = '<div class="vacio">Cargando…</div>';
+  try {
+    TL = await api('/api/vendedor/telefonos');
+    const dz = {}; TL.clientes.forEach(c => { (dz[c.ruta] = dz[c.ruta] || new Set()); c.dias.forEach(d => dz[c.ruta].add(d)); });
+    const ord = ['lunes','martes','miercoles','jueves','viernes','sabado','domingo'];
+    const et = r => { const l = ordenDiasFiltrar(ord, dz[r]); return l.length ? ' (' + l.join(' y ') + ')' : ''; };
+    const zonas = [...new Map(TL.clientes.map(c => [c.ruta, tlZonaEtq(c) + et(c.ruta)])).entries()];
+    const ant = $('#tlZona').value;
+    $('#tlZona').innerHTML = '<option value="">Todas</option>' + zonas.map(z => `<option value="${esc(z[0])}">${esc(z[1])}</option>`).join('');
+    if (zonas.some(z => z[0] === ant)) $('#tlZona').value = ant;
+    renderTel();
+  } catch(e) { if (e.message !== 'sin PIN') $('#tlLista').innerHTML = '<div class="vacio">' + esc(e.message) + '</div>'; }
+}
+const ordenDiasFiltrar = (ord, set) => ord.filter(d => set && set.has(d)).map(fqDiaLabel);
+function tlProgreso(){
+  const t = TL.clientes.length, h = TL.clientes.filter(tlHecho).length, pct = t ? h * 100 / t : 0;
+  $('#tlTxt').innerHTML = `<b>${h} de ${t} clientes</b> (${depN(pct, 0)}%)` + (h === t && t ? ' · <b style="color:var(--ok)">¡Completaste todos tus clientes!</b>' : ` · te faltan <b>${t - h}</b>`);
+  $('#tlBar').style.width = pct + '%';
+}
+function tlFilaEstado(c){ return c.sin ? ['No tiene', 'ok'] : c.telefono ? ['✓ Guardado', 'ok'] : ['Pendiente', '']; }
+function renderTel(){
+  if (!TL) return;
+  tlProgreso();
+  const z = $('#tlZona').value, f = $('#tlFiltro').value, q = $('#tlBuscar').value.trim().toLowerCase();
+  const fs = TL.clientes.map((c, k) => [c, k]).filter(([c]) => (!z || c.ruta === z) && (f === 'p' ? !tlHecho(c) : f === 'h' ? tlHecho(c) : true) && (!q || (c.nombre + ' ' + c.codigo).toLowerCase().includes(q)));
+  if (!fs.length) { $('#tlLista').innerHTML = '<div class="vacio">Sin clientes para estos filtros.</div>'; return; }
+  $('#tlLista').innerHTML = fs.slice(0, 400).map(([c, k]) => { const [et, cl] = tlFilaEstado(c);
+    return `<div class="tl-f ${tlHecho(c) ? 'ok' : ''}" id="tlf${k}"><div><b>${esc(c.codigo)}</b></div>
+      <div class="tl-n">${esc(c.nombre)}<small>${esc(c.direccion)} · ${esc(tlZonaEtq(c))}</small></div>
+      <div class="tl-i"><input type="tel" inputmode="tel" autocomplete="off" placeholder="Ej: 2323 456789" value="${esc(c.telefono)}" ${c.sin ? 'disabled' : ''} onchange="tlGuardar(${k}, this.value, false)">
+        <label class="tl-s"><input type="checkbox" ${c.sin ? 'checked' : ''} onchange="tlGuardar(${k}, '', this.checked)"> No tiene</label></div>
+      <div class="tl-e ${cl}" id="tle${k}">${et}</div></div>`; }).join('') +
+    (fs.length > 400 ? `<div class="sub" style="padding:10px">Mostrando 400 de ${fs.length}. Elegí una zona o buscá para ver el resto.</div>` : '');
+}
+async function tlGuardar(k, valor, sin){
+  const c = TL.clientes[k], fila = $('#tlf' + k), est = $('#tle' + k);
+  est.className = 'tl-e'; est.textContent = 'Guardando…';
+  try {
+    const j = await api('/api/vendedor/telefonos', { method: 'POST', body: JSON.stringify({ id: c.id, telefono: valor, sin: !!sin }) });
+    c.telefono = j.telefono || ''; c.sin = !!j.sin;
+    const [et, cl] = tlFilaEstado(c);
+    est.className = 'tl-e ' + cl; est.textContent = et; fila.classList.toggle('ok', tlHecho(c));
+    const inp = fila.querySelector('input[type=tel]'); inp.value = c.telefono; inp.disabled = c.sin;
+    fila.querySelector('input[type=checkbox]').checked = c.sin;
+    tlProgreso();
+  } catch(e) {
+    if (e.message === 'sin PIN') return;
+    est.className = 'tl-e mal'; est.textContent = e.message;
+    fila.querySelector('input[type=checkbox]').checked = c.sin;
+  }
+}
+
+async function cargarTelSup(){
+  $('#tTelSup').innerHTML = '<div class="vacio">Cargando…</div>';
+  try {
+    const j = await api('/api/seguimiento-clientes/telefonos/resumen');
+    const tot = j.filas.reduce((a, f) => ({ t: a.t + f.total, c: a.c + f.con, s: a.s + f.sin, d: a.d.map((x, i) => x + f.porDia[i]) }), { t: 0, c: 0, s: 0, d: j.dias.map(() => 0) });
+    const pct = tot.t ? (tot.c + tot.s) * 100 / tot.t : 0;
+    $('#tsTxt').innerHTML = `<b>${fmtN(tot.c + tot.s)} de ${fmtN(tot.t)} clientes resueltos</b> (${depN(pct, 1)}%) · con teléfono ${fmtN(tot.c)} · sin teléfono ${fmtN(tot.s)} · pendientes ${fmtN(tot.t - tot.c - tot.s)}`;
+    $('#tsBar').style.width = pct + '%';
+    const barra = p => `<div style="display:flex;align-items:center;gap:8px;min-width:110px"><div class="tl-bar" style="flex:1"><i style="width:${p}%"></i></div><b style="min-width:42px;text-align:right;${p >= 100 ? 'color:var(--ok)' : ''}">${depN(p, 0)}%</b></div>`;
+    const fch = f => f ? new Date(f).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit' }) : '—';
+    const filas = j.filas.map(f => [f.codigo + ' · ' + (f.nombre || ''), f.total, f.con, f.sin, f.pend, barra(f.pct), ...f.porDia, fch(f.ultima), `<button class="sec" onclick="tsVer('${esc(f.codigo)}','${esc(f.nombre || '')}')">Pendientes</button>`]);
+    filas.push(['TOTAL', tot.t, tot.c, tot.s, tot.t - tot.c - tot.s, barra(pct), ...tot.d, '', '']);
+    $('#tTelSup').innerHTML = tabla('tTelSupT', ['Vendedor', 'Clientes', 'Con teléfono', 'No tiene', 'Pendientes', 'Avance', ...j.dias.map(diaCorto), 'Última carga', ''], filas,
+      { txtCols: [0], html: [5, 6 + j.dias.length + 1], totalUltima: true });
+  } catch(e) { if (e.message !== 'sin PIN') $('#tTelSup').innerHTML = '<div class="vacio">' + esc(e.message) + '</div>'; }
+}
+async function tsVer(cod, nombre){
+  $('#tsDetCard').style.display = ''; $('#tsDetTit').textContent = 'Pendientes de ' + cod + ' · ' + nombre; $('#tTelDet').innerHTML = '<div class="vacio">Cargando…</div>';
+  try {
+    const j = await api('/api/seguimiento-clientes/telefonos?vendedor=' + encodeURIComponent(cod));
+    const p = j.clientes.filter(c => !tlHecho(c));
+    $('#tsDetTit').textContent = 'Pendientes de ' + cod + ' · ' + nombre + ' (' + p.length + ')';
+    $('#tTelDet').innerHTML = tabla('tTelDetT', ['Zona', 'Cód.', 'Cliente', 'Dirección'], p.map(c => [tlZonaEtq(c), c.codigo, c.nombre, c.direccion]), { txtCols: [0, 2, 3] });
+    $('#tsDetCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch(e) { if (e.message !== 'sin PIN') $('#tTelDet').innerHTML = '<div class="vacio">' + esc(e.message) + '</div>'; }
+}
 
 // ---------- Usuarios (administrador) ----------
 let USU = null, usEditId = null;
