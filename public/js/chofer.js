@@ -1,4 +1,4 @@
-    let choferActual = "";
+let choferActual = "";
     let clientesPorId = {};
 
     // ---------- Sesión: el token se guarda en el dispositivo y viaja en cada pedido ----------
@@ -1602,11 +1602,11 @@
     // =====================================================================
     const ORD_DIAS = { lunes: 'Lunes', martes: 'Martes', miercoles: 'Miércoles', jueves: 'Jueves', viernes: 'Viernes', sabado: 'Sábado', domingo: 'Domingo' };
     const ORD_DIAS_CORTO = { lunes: 'Lun', martes: 'Mar', miercoles: 'Mié', jueves: 'Jue', viernes: 'Vie', sabado: 'Sáb', domingo: 'Dom' };
-    let ord = { modo: 'dia', rutas: [], propuestas: [], actual: null, lista: [], editable: false, propuesta: null, guardando: null, cambiosServidor: 0, cargado: false };
+    let ord = { modo: 'dia', unir: [], rutas: [], propuestas: [], actual: null, lista: [], editable: false, propuesta: null, guardando: null, cambiosServidor: 0, cargado: false };
 
     function ordenReset() {
         clearTimeout(ord.guardando);
-        ord = { modo: ord.modo, rutas: [], propuestas: [], actual: null, lista: [], editable: false, propuesta: null, guardando: null, cambiosServidor: 0, cargado: false };
+        ord = { modo: ord.modo, unir: [], rutas: [], propuestas: [], actual: null, lista: [], editable: false, propuesta: null, guardando: null, cambiosServidor: 0, cargado: false };
         const l = document.getElementById('ordLista');
         if (l) l.innerHTML = '<p class="empty-state">Elegí un recorrido para empezar.</p>';
         ['ordBanner', 'ordAyuda', 'ordBarra'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = 'none'; });
@@ -1620,6 +1620,7 @@
             const d = await r.json();
             ord.rutas = d.rutas || [];
             ord.propuestas = d.propuestas || [];
+            ord.unir = d.unir || [];
         } catch (e) {
             sel.innerHTML = '<option value="">No se pudieron cargar tus zonas</option>';
             mostrarToast("No se pudieron cargar tus zonas. Probá de nuevo en un momento.", 'error');
@@ -1634,6 +1635,13 @@
             ord.cargado = true;
         }
         ordenPintarSelector();
+    }
+
+    // "Lunes + Martes · Zonas 320, 321" / "Viernes · Zona 302" / "Zona 320"
+    function ordenTituloActual() {
+        const zs = String(ord.actual.ruta).split('+');
+        const dias = ord.actual.dia ? ord.actual.dia.split('+').map(d => ORD_DIAS[d] || d).join(' + ') + ' · ' : '';
+        return dias + (zs.length > 1 ? 'Zonas ' : 'Zona ') + zs.join(', ');
     }
 
     function ordenMarca(ruta, dia) {
@@ -1652,10 +1660,23 @@
                 opciones.push({ v: z.ruta + '|', t: 'Zona ' + z.ruta + ' · ' + z.clientes + ' clientes' + (dias ? ' (' + dias + ')' : '') + ordenMarca(z.ruta, '') });
             });
         } else {
+            // Un solo renglón por día: si hay varias zonas el mismo día se juntan en un único recorrido.
+            // Algunos choferes reparten dos días juntos (ej.: lunes y martes se entregan el miércoles) y los ven como un solo día.
+            const unidos = new Set();
             Object.keys(ORD_DIAS).forEach(d => {
-                ord.rutas.forEach(z => {
-                    if (z.dias[d]) opciones.push({ v: z.ruta + '|' + d, t: ORD_DIAS[d] + ' · Zona ' + z.ruta + ' · ' + z.dias[d] + ' clientes' + ordenMarca(z.ruta, d) });
-                });
+                if (unidos.has(d)) return;
+                const grupo = (ord.unir || []).find(g => g.dias.includes(d));
+                if (grupo) {
+                    grupo.dias.forEach(x => unidos.add(x));
+                    const ruta = grupo.zonas.join('+'), dia = grupo.dias.join('+');
+                    opciones.push({ v: ruta + '|' + dia, t: grupo.dias.map(x => ORD_DIAS[x]).join(' + ') + ' · ' + (grupo.zonas.length > 1 ? grupo.zonas.length + ' zonas' : 'Zona ' + grupo.zonas[0]) + ' · ' + grupo.clientes + ' clientes' + ordenMarca(ruta, dia) });
+                    return;
+                }
+                const zs = ord.rutas.filter(z => z.dias[d]);
+                if (!zs.length) return;
+                const ruta = zs.map(z => z.ruta).join('+');
+                const total = zs.reduce((t, z) => t + Number(z.dias[d]), 0);
+                opciones.push({ v: ruta + '|' + d, t: ORD_DIAS[d] + ' · ' + (zs.length > 1 ? zs.length + ' zonas' : 'Zona ' + zs[0].ruta) + ' · ' + total + ' clientes' + ordenMarca(ruta, d) });
             });
         }
         const previo = mantener ? sel.value : '';
@@ -1699,7 +1720,7 @@
             // Posición original según Gescom (para mostrar "antes estaba en…")
             const base = ord.lista.slice().sort((a, b) => ((a.orden == null ? -1 : a.orden) - (b.orden == null ? -1 : b.orden)) || a.nombre.localeCompare(b.nombre));
             const pos = new Map(base.map((c, i) => [c.id, i + 1]));
-            ord.lista.forEach(c => { c.posOrig = pos.get(c.id); });
+            ord.lista.forEach(c => { c.posOrig = c.posBase || pos.get(c.id); });   // posBase: lo manda el servidor cuando hay varias zonas juntas
             ordenPintar();
         } catch (e) {
             document.getElementById('ordLista').innerHTML = '<p class="empty-state">No se pudo cargar este recorrido: ' + escapeHtml(e.message || '') + '</p>';
@@ -1915,7 +1936,7 @@
     // ---- Enviar / descartar / retirar ----
     function ordenEnviar() {
         const m = ordenModal(
-            '<h3 class="modal-title">Enviar al administrador</h3><p class="modal-sub">' + (ord.actual.dia ? ORD_DIAS[ord.actual.dia] + ' · ' : '') + 'Zona ' + escapeHtml(ord.actual.ruta) + '</p>' +
+            '<h3 class="modal-title">Enviar al administrador</h3><p class="modal-sub">' + escapeHtml(ordenTituloActual()) + '</p>' +
             '<p style="margin:0;font-size:.9rem;line-height:1.5;">Vas a mandar tu nuevo orden de reparto para que lo revise y lo cargue en Gescom. Mientras esté en revisión no vas a poder cambiarlo.</p>' +
             '<div class="ord-fila"><button type="button" class="btn-ghost" data-r="no">Volver</button><button type="button" data-r="ok">Enviar</button></div>');
         m.querySelector('[data-r="no"]').onclick = () => m.remove();
@@ -1956,7 +1977,7 @@
     function ordenReabrir() {
         const aprobada = ord.propuesta && ord.propuesta.estado === 'aprobada';
         const m = ordenModal(
-            '<h3 class="modal-title">Seguir editando</h3><p class="modal-sub">' + (ord.actual.dia ? ORD_DIAS[ord.actual.dia] + ' · ' : '') + 'Zona ' + escapeHtml(ord.actual.ruta) + '</p>' +
+            '<h3 class="modal-title">Seguir editando</h3><p class="modal-sub">' + escapeHtml(ordenTituloActual()) + '</p>' +
             '<p style="margin:0;font-size:.9rem;line-height:1.5;">Se conservan todos tus cambios. El administrador va a dejar de ver esta propuesta hasta que la vuelvas a enviar.' +
             (aprobada ? '<br><br><b>Ojo:</b> ya estaba aprobada. Si el administrador ya la cargó en Gescom, avisale que vas a mandar otra.' : '') + '</p>' +
             '<div class="ord-fila"><button type="button" class="btn-ghost" data-r="no">Volver</button><button type="button" data-r="ok">Seguir editando</button></div>');

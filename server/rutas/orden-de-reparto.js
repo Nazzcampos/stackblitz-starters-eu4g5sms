@@ -14,6 +14,19 @@ const { ESTILO, crearXlsx, enviarXlsx } = require('../xlsx.js');
 const RUTAS_ORDEN_EXCLUIDAS = (process.env.RUTAS_ORDEN_EXCLUIDAS || '99').split(',').map(s => s.trim()).filter(Boolean);
 const DIAS_SEMANA = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'];
 const MAX_CLIENTES_ORDEN = 1500;
+const MAX_ZONAS_JUNTAS = 8;
+
+// Días que ciertos choferes reparten juntos (ej.: las zonas del lunes y del martes se entregan el miércoles).
+// Se pueden cambiar sin tocar el código con la variable ORDEN_UNIR_DIAS, ej.: {"MOSCA MAURO ALEXIS":[["lunes","martes"]]}
+const UNIR_DIAS_DEFECTO = { 'MOSCA MAURO ALEXIS': [['lunes', 'martes']] };
+function unionesDelChofer(nombre) {
+    let cfg = UNIR_DIAS_DEFECTO;
+    try { if (process.env.ORDEN_UNIR_DIAS) cfg = JSON.parse(process.env.ORDEN_UNIR_DIAS); } catch (e) { console.error('⚠️ ORDEN_UNIR_DIAS no es un JSON válido, se usa la configuración por defecto'); }
+    const clave = claveNombre(nombre);
+    const hallado = Object.keys(cfg).find(k => claveNombre(k) === clave);
+    if (!hallado) return [];
+    return (cfg[hallado] || []).filter(g => Array.isArray(g) && g.length > 1 && g.every(d => DIAS_SEMANA.includes(d)));
+}
 const cacheRutasChofer = new Map();
 
 // Zonas que recorre un chofer: las de los clientes que entregó en los últimos 45 días (sin las rutas generales excluidas)
@@ -50,13 +63,20 @@ async function resumenRutas(rutas) {
     return new Map(r.rows.map(f => [String(f.ruta), f]));
 }
 
+// "ruta" puede ser una zona ("320") o varias zonas que se reparten juntas unidas con "+" ("302+304").
+// "dia" puede ser un día ("viernes"), varios unidos con "+" ("lunes+martes") o vacío (toda la zona).
 function validarRutaDia(ruta, dia) {
     ruta = String(ruta || '').trim();
     dia = String(dia || '').trim().toLowerCase();
-    if (!/^[A-Za-z0-9_-]{1,20}$/.test(ruta)) return null;
-    if (dia && !DIAS_SEMANA.includes(dia)) return null;
+    const zonas = ruta.split('+');
+    if (!zonas.length || zonas.length > MAX_ZONAS_JUNTAS || zonas.some(z => !/^[A-Za-z0-9_-]{1,20}$/.test(z)) || new Set(zonas).size !== zonas.length) return null;
+    if (dia) {
+        const dias = dia.split('+');
+        if (dias.length > DIAS_SEMANA.length || dias.some(d => !DIAS_SEMANA.includes(d)) || new Set(dias).size !== dias.length) return null;
+    }
     return { ruta, dia };
 }
+const zonasDe = ruta => String(ruta).split('+');
 
 // Código de cliente (el "Número" de Gescom) para una lista de clientes, buscándolo en todas las fuentes disponibles:
 // 1) cliente_hist.codigo  2) cuenta corriente  3) el último comprobante de venta del cliente
@@ -103,28 +123,34 @@ async function codigosDeClientes(ids) {
     return mapa;
 }
 
-// Clientes de una zona (opcionalmente solo los de un día) con su orden actual en Gescom
+// Clientes de una zona (o de varias zonas que se reparten juntas), opcionalmente solo los de uno o varios días, con su orden actual
 async function clientesDeRuta(ruta, dia) {
-    const filtroDia = dia ? ` AND rh.${dia} = 1` : '';
+    const zonas = zonasDe(ruta);
+    const dias = dia ? String(dia).split('+') : [];
+    const filtroDia = dias.length ? ` AND (${dias.map(d => `rh.${d} = 1`).join(' OR ')})` : '';
     const r = await pool.query(`
-        SELECT rh.cliente_id::text AS id, c.razon_social AS nombre, c.direccion, c.localidad, rh.orden::int AS orden
+        SELECT DISTINCT ON (rh.cliente_id) rh.cliente_id::text AS id, rh.ruta_codigo::text AS zona,
+               c.razon_social AS nombre, c.direccion, c.localidad, rh.orden::int AS orden
         FROM cliente_ruta_hist rh
         JOIN cliente_hist c ON c.id = rh.cliente_id AND c.actual = true AND COALESCE(c.activo, true) = true
-        WHERE rh.actual = true AND rh.ruta_codigo::text = $1${filtroDia}
-        ORDER BY rh.orden ASC NULLS FIRST, c.razon_social ASC
-        LIMIT ${MAX_CLIENTES_ORDEN}`, [ruta]);
-    const codigos = await codigosDeClientes(r.rows.map(f => f.id));
+        WHERE rh.actual = true AND rh.ruta_codigo::text = ANY($1::text[])${filtroDia}
+        ORDER BY rh.cliente_id`, [zonas]);
+    const filas = r.rows.slice().sort((a, b) =>
+        ((a.orden === null || a.orden === undefined ? -Infinity : Number(a.orden)) - (b.orden === null || b.orden === undefined ? -Infinity : Number(b.orden))) ||
+        String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es')).slice(0, MAX_CLIENTES_ORDEN);
+    const codigos = await codigosDeClientes(filas.map(f => f.id));
     // El orden que importa es el "Orden de reparto" del camionero (importado de Gescom); si todavía no se importó, se usa el del vendedor
     let ordenApp = new Map();
     try { (await db.query(`SELECT cliente_codigo, orden FROM flota_orden_cliente`)).rows.forEach(f => ordenApp.set(String(f.cliente_codigo), Number(f.orden))); } catch (e) { /* sin base propia */ }
     const usarApp = ordenApp.size > 0;
-    const lista = r.rows.map(f => {
+    let lista = filas.map(f => {
         const codigo = codigos.get(String(f.id)) || null;
         const o = usarApp ? (codigo && ordenApp.has(String(codigo)) ? ordenApp.get(String(codigo)) : null)
                           : (f.orden === null || f.orden === undefined ? null : Number(f.orden));
         return {
             id: String(f.id),
             codigo,
+            zona: String(f.zona || ''),
             nombre: f.nombre || '',
             direccion: f.direccion || '',
             localidad: f.localidad || '',
@@ -133,7 +159,29 @@ async function clientesDeRuta(ruta, dia) {
         };
     });
     if (usarApp) lista.sort((a, b) => ((a.orden == null || a.orden <= 0 ? 0 : 1) - (b.orden == null || b.orden <= 0 ? 0 : 1)) || ((a.orden || 0) - (b.orden || 0)) || a.nombre.localeCompare(b.nombre, 'es'));
+    if (zonas.length > 1) lista = unificarOrdenZonas(lista, zonas);
     return lista;
+}
+
+// Con varias zonas juntas puede pasar que cada zona tenga su propio "1, 2, 3...": ahí el número solo no alcanza para saber
+// qué va antes. En ese caso se arma un solo recorrido (una zona después de la otra, en el orden en que vienen) y se numera de corrido.
+// El número original de Gescom se guarda en ordenReal para el Excel.
+function unificarOrdenZonas(lista, zonas) {
+    const vistos = new Map();
+    let choque = false;
+    lista.forEach(c => {
+        if (c.sin_ubicar) return;
+        const z = vistos.get(c.orden);
+        if (z === undefined) vistos.set(c.orden, c.zona); else if (z !== c.zona) choque = true;
+    });
+    if (!choque) { lista.forEach((c, i) => { c.posBase = i + 1; }); return lista; }
+    const idxZona = z => { const i = zonas.indexOf(z); return i < 0 ? zonas.length : i; };
+    const sin = lista.filter(c => c.sin_ubicar);
+    const con = lista.filter(c => !c.sin_ubicar).sort((a, b) => (idxZona(a.zona) - idxZona(b.zona)) || (a.orden - b.orden) || a.nombre.localeCompare(b.nombre, 'es'));
+    con.forEach((c, i) => { c.ordenReal = c.orden; c.orden = i + 1; });
+    const res = sin.concat(con);
+    res.forEach((c, i) => { c.posBase = i + 1; });
+    return res;
 }
 
 // Dada la lista en el nuevo orden, asigna a cada cliente un número de orden:
@@ -156,8 +204,10 @@ function calcularOrden(clientes, idsOrdenados, bajas) {
     return lista.map(c => {
         const baja = setBajas.has(c.id);
         const nuevo = baja ? null : nuevoDe.get(c.id);
-        return { id: c.id, codigo: c.codigo, nombre: c.nombre, direccion: c.direccion, localidad: c.localidad,
+        const it = { id: c.id, codigo: c.codigo, zona: c.zona || undefined, nombre: c.nombre, direccion: c.direccion, localidad: c.localidad,
                  antes: c.orden, nuevo, baja, cambio: baja || nuevo !== c.orden };
+        if (c.ordenReal !== undefined) it.antesReal = c.ordenReal;   // zonas unidas: número original de Gescom
+        return it;
     });
 }
 
@@ -179,7 +229,20 @@ app.get('/api/orden/rutas', requireChofer, requireDb, async (req, res) => {
         const props = await db.query(
             `SELECT DISTINCT ON (ruta, dia) ruta, dia, estado, cambios::int AS cambios, nota
              FROM flota_orden_propuesta WHERE chofer = $1 ORDER BY ruta, dia, id DESC`, [req.chofer]);
+        // Días que este chofer reparte juntos (ej.: lunes y martes se entregan el miércoles): se arma un solo recorrido
+        const unir = [];
+        for (const g of unionesDelChofer(req.chofer)) {
+            const zonas = rutas.map(r => r.ruta).filter(z => g.some(d => Number((resumen.get(z) || {})[d]) > 0));
+            if (!zonas.length) continue;
+            const c = await pool.query(`
+                SELECT COUNT(DISTINCT rh.cliente_id)::int AS n
+                FROM cliente_ruta_hist rh
+                JOIN cliente_hist c ON c.id = rh.cliente_id AND c.actual = true AND COALESCE(c.activo, true) = true
+                WHERE rh.actual = true AND rh.ruta_codigo::text = ANY($1::text[]) AND (${g.map(d => `rh.${d} = 1`).join(' OR ')})`, [zonas]);
+            unir.push({ dias: g, zonas, clientes: Number(c.rows[0] && c.rows[0].n) || 0 });
+        }
         res.json({
+            unir,
             rutas: rutas.map(r => {
                 const s = resumen.get(r.ruta) || {};
                 const dias = {};
@@ -200,7 +263,7 @@ app.get('/api/orden/ruta/:ruta', requireChofer, requireDb, async (req, res) => {
     if (!v) return res.status(400).json({ error: 'Zona o día inválido' });
     try {
         const permitidas = (await rutasDelChofer(req.chofer)).map(r => r.ruta);
-        if (!permitidas.includes(v.ruta)) return res.status(403).json({ error: 'Esa zona no es de tu reparto' });
+        if (!zonasDe(v.ruta).every(z => permitidas.includes(z))) return res.status(403).json({ error: 'Esa zona no es de tu reparto' });
         const clientes = await clientesDeRuta(v.ruta, v.dia);
         const prop = await ultimaPropuesta(req.chofer, v.ruta, v.dia);
         const vigente = prop && prop.base === 'reparto' && ['borrador', 'enviada', 'aprobada'].includes(prop.estado) ? prop : null;
@@ -241,7 +304,7 @@ app.put('/api/orden/borrador', requireChofer, requireDb, async (req, res) => {
     const bajas = Array.isArray(b.bajas) ? b.bajas.slice(0, MAX_CLIENTES_ORDEN) : [];
     try {
         const permitidas = (await rutasDelChofer(req.chofer)).map(r => r.ruta);
-        if (!permitidas.includes(v.ruta)) return res.status(403).json({ error: 'Esa zona no es de tu reparto' });
+        if (!zonasDe(v.ruta).every(z => permitidas.includes(z))) return res.status(403).json({ error: 'Esa zona no es de tu reparto' });
         const prop = await ultimaPropuesta(req.chofer, v.ruta, v.dia);
         if (prop && ['enviada', 'aprobada'].includes(prop.estado)) {
             return res.status(409).json({ error: 'Ya enviaste una propuesta para esta zona. Esperá a que el administrador la revise o retirala.' });
@@ -409,9 +472,10 @@ app.get('/api/admin/exportar/orden', requireAdmin, requireDb, async (req, res) =
         const todo = [enc], cambios = [enc];
         r.rows.forEach(p => {
             (p.items || []).forEach(i => {
+                const ant = i.antesReal !== undefined ? i.antesReal : i.antes;
                 const que = i.baja ? { v: 'BAJA', s: ESTILO.falla } : (i.cambio ? { v: 'Cambió', s: ESTILO.ok } : '');
-                const fila = [p.ruta, p.dia || 'todos', i.codigo || '', i.id, i.nombre, i.direccion || '', i.localidad || '',
-                    i.antes === null || i.antes === undefined ? '' : i.antes, i.nuevo === null || i.nuevo === undefined ? '' : i.nuevo,
+                const fila = [i.zona || p.ruta, p.dia || 'todos', i.codigo || '', i.id, i.nombre, i.direccion || '', i.localidad || '',
+                    ant === null || ant === undefined ? '' : ant, i.nuevo === null || i.nuevo === undefined ? '' : i.nuevo,
                     que, p.chofer, p.id];
                 todo.push(fila);
                 if (i.cambio || i.baja) cambios.push(fila);
@@ -430,4 +494,4 @@ app.get('/api/admin/exportar/orden', requireAdmin, requireDb, async (req, res) =
 });
 
 
-module.exports = { RUTAS_ORDEN_EXCLUIDAS, DIAS_SEMANA, MAX_CLIENTES_ORDEN, cacheRutasChofer, rutasDelChofer, resumenRutas, validarRutaDia, fuentesCodigoCliente, codigosDeClientes, clientesDeRuta, calcularOrden, COLS_PROPUESTA, ultimaPropuesta, aplicarOrdenPropuesta };
+module.exports = { unionesDelChofer, zonasDe, RUTAS_ORDEN_EXCLUIDAS, DIAS_SEMANA, MAX_CLIENTES_ORDEN, cacheRutasChofer, rutasDelChofer, resumenRutas, validarRutaDia, fuentesCodigoCliente, codigosDeClientes, clientesDeRuta, calcularOrden, COLS_PROPUESTA, ultimaPropuesta, aplicarOrdenPropuesta };
