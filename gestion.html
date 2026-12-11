@@ -277,6 +277,7 @@
       <button class="tab" data-roles="bod enc" data-vista="vArticulos" title="Artículos"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span>Artículos</span></button>
       <button class="tab" data-roles="adm" data-vista="vAdm" title="Resúmenes de cuenta"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span>Resúmenes de cuenta</span></button>
       <button class="tab" data-roles="adm" data-vista="vCarteles" title="Carteles de rack"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M7 9h10"/></svg><span>Carteles de rack</span></button>
+      <button class="tab" data-roles="adm" data-vista="vCajas" title="Cajas y unidades"><svg class="i" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/><path d="M7.5 5.5 16.5 10.5"/></svg><span>Cajas y unidades</span></button>
       <button class="tab" data-roles="adm" data-vista="vRepo" title="Reposición"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12A9 9 0 0 1 18.5 5.8L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg><span>Reposición</span></button>
       <button class="tab" data-roles="enc admin" data-vista="vEvo" title="Evolución"><svg class="i" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/><path d="M15 7h4v4"/></svg><span>Evolución</span></button>
       <button class="tab" data-roles="admin" data-vista="vUsuarios" title="Usuarios"><svg class="i" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg><span>Usuarios</span></button>
@@ -721,6 +722,51 @@
     </div>
   </section>
 
+  <!-- ======================= ADMINISTRACIÓN: cajas y unidades ======================= -->
+  <section class="vista" id="vCajas">
+    <div class="card">
+      <div class="top"><div><h2>Calculadora de cajas</h2>
+        <div class="sub">Elegí el artículo y poné cuántas cajas cerradas lleva el cliente: te dice cuántas unidades son. Podés armar una lista con varios artículos.</div></div></div>
+      <div class="filtros" style="margin-bottom:6px">
+        <label style="flex:1;min-width:240px">Artículo <input id="cjArt" list="cjDatalist" placeholder="escribí el nombre o el código" autocomplete="off" oninput="cjPrev()" onkeydown="if(event.key==='Enter')$('#cjCant').focus()" style="font-size:16px"></label>
+        <datalist id="cjDatalist"></datalist>
+        <label>Cajas <input type="number" id="cjCant" min="1" step="1" value="1" style="width:90px;font-size:16px" oninput="cjPrev()" onkeydown="if(event.key==='Enter')cjAgregar()"></label>
+        <button onclick="cjAgregar()">Agregar a la lista</button>
+      </div>
+      <div class="sub" id="cjPrev" style="min-height:20px;margin-bottom:8px"></div>
+      <div class="tw" id="tCjLista" style="max-height:420px"></div>
+      <div class="filtros" style="margin-top:10px">
+        <button class="sec" onclick="cjCopiar()">Copiar lista</button>
+        <button class="sec" onclick="cjVaciar()">Vaciar lista</button>
+        <span class="sub" id="cjMsg"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="top"><div><h2>Artículos y unidades por caja</h2>
+        <div class="sub">Cargá acá cada producto con las unidades que trae la caja. Si el código ya existe, se actualiza. Tocá "Editar" en un renglón para corregirlo.</div></div></div>
+      <div class="filtros" style="margin-bottom:6px">
+        <label>Código <input id="cjCod" style="width:110px" autocomplete="off"></label>
+        <label style="flex:1;min-width:220px">Artículo <input id="cjNom" autocomplete="off" placeholder="nombre del producto"></label>
+        <label>Unidades por caja <input type="number" id="cjUxc" min="1" step="1" style="width:120px" onkeydown="if(event.key==='Enter')cjGuardar()"></label>
+        <button onclick="cjGuardar()">Guardar artículo</button>
+        <button class="sec" onclick="cjLimpiarForm()">Limpiar</button>
+      </div>
+      <div class="filtros" style="margin-bottom:6px">
+        <label style="flex:1;min-width:220px">Buscar en Gescom para completar el alta <input id="cjGes" placeholder="nombre o código (ej. toddy 360)" autocomplete="off" onkeydown="if(event.key==='Enter')cjBuscarGescom()"></label>
+        <button class="sec" onclick="cjBuscarGescom()">Buscar</button>
+        <button class="sec" onclick="cjImportarRepo()" title="Trae los artículos de la base de Reposición que ya tienen unidades por caja">Traer de Reposición</button>
+      </div>
+      <div class="chips" id="cjGesRes" style="margin-bottom:8px"></div>
+      <div class="sub" id="cjMsgCat" style="margin-bottom:8px"></div>
+      <div class="filtros" style="margin-bottom:6px">
+        <label style="flex:1;min-width:220px">Filtrar la lista <input id="cjFiltro" placeholder="nombre o código" oninput="cjPintarCat()"></label>
+        <span class="sub" id="cjCuenta"></span>
+      </div>
+      <div class="tw" id="tCjCat" style="max-height:460px"></div>
+    </div>
+  </section>
+
   <!-- ======================= ADMINISTRACIÓN: resúmenes de cuenta ======================= -->
   <section class="vista" id="vAdm">
     <div class="card">
@@ -1153,7 +1199,7 @@ setInterval(tickReloj, 30000); tickReloj();
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => $('#app').classList.remove('abierto')));
 
 // Arranque según el perfil
-const GRUPOS_MENU = [['Ventas', 'vVend vClientes vMarcas vCombos vCCC vRuteo vRechazos vFrec vTel vTelSup'], ['Depósito', 'vStock vDeposito vEvo vArticulos'], ['Administración', 'vAdm vCarteles vRepo vUsuarios']];
+const GRUPOS_MENU = [['Ventas', 'vVend vClientes vMarcas vCombos vCCC vRuteo vRechazos vFrec vTel vTelSup'], ['Depósito', 'vStock vDeposito vEvo vArticulos'], ['Administración', 'vAdm vCarteles vRepo vCajas vUsuarios']];
 function armarMenuGrupos(){
   const nav = document.querySelector('.tabs');
   GRUPOS_MENU.forEach(([nombre, vistas]) => {
@@ -1225,6 +1271,7 @@ document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () =>
   if (vistaActual === 'vUsuarios') cargarUsuarios();
   if (vistaActual === 'vEvo') cargarEvo();
   if (vistaActual === 'vCarteles') cargarCarteles();
+  if (vistaActual === 'vCajas') cargarCajas();
   if (vistaActual === 'vRepo' && !REPO) cargarRepo();
   if (vistaActual === 'vRechazos' && !RZ.filas) cargarRechazos();
   if (vistaActual === 'vArticulos') $('#aqBuscar').focus();
@@ -1234,10 +1281,10 @@ document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () =>
 function actualizar(){
   if (vistaActual === 'vTel') { cargarTel(); return; }
   if (vistaActual === 'vTelSup') { cargarTelSup(); return; }
-  if (esAdmin()) { const m = { vAdm: cargarAdm, vCarteles: cargarCarteles, vRepo: cargarRepo, vArticulos: artBuscar, vUsuarios: cargarUsuarios, vFrec: cargarFrec, vEvo: cargarEvo }[vistaActual]; if (m) { m(); return; } }
+  if (esAdmin()) { const m = { vAdm: cargarAdm, vCarteles: cargarCarteles, vCajas: cargarCajas, vRepo: cargarRepo, vArticulos: artBuscar, vUsuarios: cargarUsuarios, vFrec: cargarFrec, vEvo: cargarEvo }[vistaActual]; if (m) { m(); return; } }
   if (getRol() === 'vend') { if (vistaActual === 'vFrec') cargarFrec(); else cargarRutaVend(RV && RV.dia, RV && RV.ruta); return; }
   if (getRol() === 'enc' || getRol() === 'bod') { if (vistaActual === 'vArticulos') artBuscar(); else if (vistaActual === 'vEvo') cargarEvo(); else cargarDeposito(true); return; }
-  if (getRol() === 'adm') { if (vistaActual === 'vCarteles') cargarCarteles(); else if (vistaActual === 'vRepo') cargarRepo(); else if (vistaActual === 'vFrec') cargarFrec(); else cargarAdm(); return; }
+  if (getRol() === 'adm') { if (vistaActual === 'vCarteles') cargarCarteles(); else if (vistaActual === 'vCajas') cargarCajas(); else if (vistaActual === 'vRepo') cargarRepo(); else if (vistaActual === 'vFrec') cargarFrec(); else cargarAdm(); return; }
   cargar(true);
   if (vistaActual === 'vMarcas') cargarMarcas(true);
   if (vistaActual === 'vStock') cargarStock(true);
@@ -3008,6 +3055,139 @@ function renderEvo(){
   EVO.meses.forEach((_, i) => { const o = evMes(EVO, i, b); if (o) Object.entries(o.mot).forEach(([m, n]) => mots.set(m, (mots.get(m) || 0) + n)); });
   $('#tEvMot').innerHTML = mots.size ? '<table><thead><tr><th class="txt">Motivo</th>' + EVO.meses.map((_, i) => `<th>${EV_MESES[i]}</th>`).join('') + '<th>Total</th></tr></thead><tbody>' +
     [...mots.entries()].sort((x, y) => y[1] - x[1]).map(([m, t]) => `<tr><td class="txt">${esc(m)}</td>` + EVO.meses.map((_, i) => { const o = evMes(EVO, i, b); return `<td>${o && o.mot[m] ? evFmt(o.mot[m], 0) : '·'}</td>`; }).join('') + `<td><b>${evFmt(t, 0)}</b></td></tr>`).join('') + '</tbody></table>' : '<div class="vacio">Sin errores registrados.</div>';
+}
+
+// ---------- Cajas y unidades ----------
+let CJ = { cat: [], lista: null };
+const cjNorm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+function cjLeerLista(){
+  if (CJ.lista) return;
+  try { CJ.lista = JSON.parse(localStorage.getItem('beniq_cajas_lista') || '[]'); } catch(e) { CJ.lista = []; }
+  if (!Array.isArray(CJ.lista)) CJ.lista = [];
+}
+function cjGuardarLista(){ try { localStorage.setItem('beniq_cajas_lista', JSON.stringify(CJ.lista)); } catch(e) {} }
+async function cargarCajas(){
+  cjLeerLista();
+  try {
+    const r = await api('/api/administracion/articulos-caja');
+    CJ.cat = r.articulos || [];
+    $('#cjDatalist').innerHTML = CJ.cat.map(a => `<option value="${esc(a.descripcion + ' · ' + a.codigo)}"></option>`).join('');
+    cjPintarCat(); cjPintarLista(); cjPrev();
+  } catch(e) { if (e.message !== 'sin PIN') $('#cjMsgCat').textContent = 'Error: ' + e.message; }
+}
+// Reconoce lo que escribió la persona: la opción elegida de la lista, el código, o un nombre que coincida con un solo artículo
+function cjResolver(txt){
+  const t = cjNorm(txt); if (!t) return { art: null, varios: 0 };
+  let a = CJ.cat.find(x => cjNorm(x.descripcion + ' · ' + x.codigo) === t || cjNorm(x.codigo) === t);
+  if (a) return { art: a, varios: 1 };
+  const pal = t.split(/\s+/);
+  const c = CJ.cat.filter(x => { const h = cjNorm(x.descripcion + ' ' + x.codigo); return pal.every(w => h.includes(w)); });
+  return { art: c.length === 1 ? c[0] : null, varios: c.length };
+}
+function cjPrev(){
+  const el = $('#cjPrev'), txt = $('#cjArt').value;
+  if (!txt.trim()) { el.innerHTML = CJ.cat.length ? '' : 'Todavía no hay artículos cargados: agregalos abajo en "Artículos y unidades por caja".'; return; }
+  const { art, varios } = cjResolver(txt), n = Number($('#cjCant').value);
+  if (!art) { el.textContent = varios > 1 ? varios + ' artículos coinciden: elegí uno de la lista.' : 'Ese artículo no está en la lista. Cargalo abajo con sus unidades por caja.'; return; }
+  el.innerHTML = Number.isInteger(n) && n > 0 ? `<b>${fmtN(n)}</b> caja${n === 1 ? '' : 's'} × ${fmtN(art.unid_caja)} = <b>${fmtN(n * art.unid_caja)} unidades</b>` : `${fmtN(art.unid_caja)} unidades por caja`;
+}
+function cjAgregar(){
+  const { art, varios } = cjResolver($('#cjArt').value), n = Number($('#cjCant').value);
+  const msg = $('#cjMsg');
+  if (!art) { msg.textContent = varios > 1 ? 'Hay varios artículos con ese nombre: elegí uno de la lista.' : 'Elegí un artículo de la lista.'; return; }
+  if (!Number.isInteger(n) || n < 1) { msg.textContent = 'Poné la cantidad de cajas (número entero).'; return; }
+  cjLeerLista();
+  const ya = CJ.lista.find(l => l.codigo === art.codigo);
+  if (ya) ya.cajas += n; else CJ.lista.push({ codigo: art.codigo, cajas: n });
+  cjGuardarLista(); msg.textContent = '';
+  $('#cjArt').value = ''; $('#cjCant').value = 1; cjPintarLista(); cjPrev(); $('#cjArt').focus();
+}
+function cjFilasLista(){
+  return CJ.lista.map(l => {
+    const a = CJ.cat.find(x => x.codigo === l.codigo);
+    return { codigo: l.codigo, nombre: a ? a.descripcion : '(artículo borrado del catálogo)', cajas: l.cajas, uxc: a ? a.unid_caja : 0, unidades: a ? a.unid_caja * l.cajas : 0 };
+  });
+}
+function cjPintarLista(){
+  cjLeerLista();
+  const f = cjFilasLista();
+  if (!f.length) { $('#tCjLista').innerHTML = '<div class="vacio">La lista está vacía. Agregá un artículo con su cantidad de cajas.</div>'; return; }
+  const tc = f.reduce((t, x) => t + x.cajas, 0), tu = f.reduce((t, x) => t + x.unidades, 0);
+  $('#tCjLista').innerHTML = '<table><thead><tr><th class="txt">Código</th><th class="txt">Artículo</th><th>Cajas</th><th>Unid. por caja</th><th>Unidades</th><th></th></tr></thead><tbody>' +
+    f.map((x, i) => `<tr><td class="txt">${esc(x.codigo)}</td><td class="txt"><b>${esc(x.nombre)}</b></td>
+      <td><input type="number" min="1" step="1" value="${x.cajas}" style="width:80px" onchange="cjCambiarCajas(${i}, this.value)"></td>
+      <td>${x.uxc ? fmtN(x.uxc) : '-'}</td><td><b>${fmtN(x.unidades)}</b></td>
+      <td><button class="sec" onclick="cjQuitar(${i})" title="Quitar de la lista">✕</button></td></tr>`).join('') +
+    `<tr class="tot"><td class="txt" colspan="2"><b>TOTAL</b></td><td><b>${fmtN(tc)}</b></td><td></td><td><b>${fmtN(tu)}</b></td><td></td></tr></tbody></table>`;
+}
+function cjCambiarCajas(i, v){ const n = Number(v); if (Number.isInteger(n) && n > 0) CJ.lista[i].cajas = n; cjGuardarLista(); cjPintarLista(); }
+function cjQuitar(i){ CJ.lista.splice(i, 1); cjGuardarLista(); cjPintarLista(); }
+function cjVaciar(){ if (!CJ.lista || !CJ.lista.length) return; if (!confirm('¿Vaciar la lista?')) return; CJ.lista = []; cjGuardarLista(); cjPintarLista(); }
+async function cjCopiar(){
+  const f = cjFilasLista(); if (!f.length) { $('#cjMsg').textContent = 'No hay nada para copiar.'; return; }
+  const txt = f.map(x => `${x.nombre} — ${x.cajas} caja${x.cajas === 1 ? '' : 's'} x ${x.uxc} = ${x.unidades} unidades`).join('\n') +
+    `\nTOTAL: ${f.reduce((t, x) => t + x.cajas, 0)} cajas = ${f.reduce((t, x) => t + x.unidades, 0)} unidades`;
+  try { await navigator.clipboard.writeText(txt); $('#cjMsg').textContent = 'Lista copiada.'; }
+  catch(e) { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); $('#cjMsg').textContent = 'Lista copiada.'; } catch(e2) { $('#cjMsg').textContent = 'No se pudo copiar.'; } ta.remove(); }
+}
+function cjPintarCat(){
+  const q = cjNorm($('#cjFiltro').value).split(/\s+/).filter(Boolean);
+  const lista = CJ.cat.map((a, i) => ({ a, i })).filter(({ a }) => { const h = cjNorm(a.descripcion + ' ' + a.codigo); return q.every(w => h.includes(w)); });
+  $('#cjCuenta').textContent = CJ.cat.length ? (lista.length === CJ.cat.length ? CJ.cat.length + ' artículos' : lista.length + ' de ' + CJ.cat.length + ' artículos') : '';
+  $('#tCjCat').innerHTML = !CJ.cat.length ? '<div class="vacio">Todavía no hay artículos. Cargá el primero arriba, o tocá "Traer de Reposición".</div>' : !lista.length ? '<div class="vacio">Ningún artículo coincide.</div>' :
+    '<table><thead><tr><th class="txt">Código</th><th class="txt">Artículo</th><th>Unid. por caja</th><th></th></tr></thead><tbody>' +
+    lista.map(({ a, i }) => `<tr><td class="txt">${esc(a.codigo)}</td><td class="txt"><b>${esc(a.descripcion)}</b></td><td>${fmtN(a.unid_caja)}</td>
+      <td style="white-space:nowrap"><button class="sec" onclick="cjEditar(${i})">Editar</button> <button class="sec" onclick="cjBorrar(${i})" title="Borrar del catálogo">🗑</button></td></tr>`).join('') + '</tbody></table>';
+}
+function cjLimpiarForm(){ $('#cjCod').value = ''; $('#cjNom').value = ''; $('#cjUxc').value = ''; $('#cjCod').readOnly = false; $('#cjMsgCat').textContent = ''; }
+function cjEditar(i){
+  const a = CJ.cat[i]; if (!a) return;
+  $('#cjCod').value = a.codigo; $('#cjNom').value = a.descripcion; $('#cjUxc').value = a.unid_caja; $('#cjCod').readOnly = true;
+  $('#cjMsgCat').textContent = 'Editando ' + a.descripcion + ': cambiá lo que haga falta y tocá "Guardar artículo".';
+  $('#cjUxc').focus(); $('#cjUxc').scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+async function cjGuardar(){
+  const body = { codigo: $('#cjCod').value.trim(), descripcion: $('#cjNom').value.trim(), unid_caja: Number($('#cjUxc').value) };
+  if (!body.codigo || !body.descripcion) { $('#cjMsgCat').textContent = 'Completá el código y el nombre del artículo.'; return; }
+  if (!Number.isInteger(body.unid_caja) || body.unid_caja < 1) { $('#cjMsgCat').textContent = 'Las unidades por caja tienen que ser un número entero mayor a 0.'; return; }
+  try {
+    const r = await api('/api/administracion/articulos-caja', { method: 'POST', body: JSON.stringify(body) });
+    await cargarCajas(); cjLimpiarForm();
+    $('#cjMsgCat').textContent = (r.articulo && r.articulo.nuevo ? 'Artículo agregado: ' : 'Artículo actualizado: ') + body.descripcion + ' (' + body.unid_caja + ' unidades por caja).';
+  } catch(e) { if (e.message !== 'sin PIN') $('#cjMsgCat').textContent = 'Error: ' + e.message; }
+}
+async function cjBorrar(i){
+  const a = CJ.cat[i]; if (!a || !confirm('¿Borrar "' + a.descripcion + '" del catálogo?')) return;
+  try {
+    await api('/api/administracion/articulos-caja?codigo=' + encodeURIComponent(a.codigo), { method: 'DELETE' });
+    CJ.lista = (CJ.lista || []).filter(l => l.codigo !== a.codigo); cjGuardarLista();
+    await cargarCajas(); $('#cjMsgCat').textContent = 'Artículo borrado.';
+  } catch(e) { if (e.message !== 'sin PIN') $('#cjMsgCat').textContent = 'Error: ' + e.message; }
+}
+async function cjBuscarGescom(){
+  const q = $('#cjGes').value.trim(), box = $('#cjGesRes');
+  if (q.length < 2) { box.innerHTML = ''; $('#cjMsgCat').textContent = 'Escribí al menos 2 letras para buscar en Gescom.'; return; }
+  try {
+    const r = await api('/api/administracion/articulos-caja/buscar?q=' + encodeURIComponent(q));
+    const l = r.articulos || [];
+    $('#cjMsgCat').textContent = l.length ? 'Tocá un artículo para pasarlo al formulario y poné las unidades por caja.' : 'Gescom no tiene artículos activos con ese nombre o código.';
+    box.innerHTML = l.map((a, i) => `<span class="chip" onclick="cjElegirGescom(${i})">${esc(a.descripcion)} · ${esc(a.codigo)}</span>`).join('');
+    CJ.ges = l;
+  } catch(e) { if (e.message !== 'sin PIN') $('#cjMsgCat').textContent = 'Error: ' + e.message; }
+}
+function cjElegirGescom(i){
+  const a = (CJ.ges || [])[i]; if (!a) return;
+  const ya = CJ.cat.find(x => x.codigo === a.codigo);
+  $('#cjCod').value = a.codigo; $('#cjNom').value = a.descripcion; $('#cjUxc').value = ya ? ya.unid_caja : ''; $('#cjCod').readOnly = false;
+  $('#cjMsgCat').textContent = ya ? 'Ese artículo ya está cargado: podés corregir sus unidades.' : 'Poné las unidades por caja y tocá "Guardar artículo".';
+  $('#cjUxc').focus();
+}
+async function cjImportarRepo(){
+  if (!confirm('Se van a agregar los artículos de la base de Reposición que ya tienen unidades por caja (los que ya cargaste no se tocan). ¿Seguir?')) return;
+  try {
+    const r = await api('/api/administracion/articulos-caja/importar-reposicion', { method: 'POST', body: '{}' });
+    await cargarCajas(); $('#cjMsgCat').textContent = r.agregados ? 'Se agregaron ' + r.agregados + ' artículos.' : 'No había artículos nuevos para traer.';
+  } catch(e) { if (e.message !== 'sin PIN') $('#cjMsgCat').textContent = 'Error: ' + e.message; }
 }
 
 async function cargarCarteles(){

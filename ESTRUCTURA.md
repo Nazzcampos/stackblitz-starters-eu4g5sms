@@ -102,3 +102,29 @@ Lista de faltantes: filtros por vendedor y día de visita (Lu a Vi), agrupada po
 - Pestaña "Evolución" (encargado y administrador, grupo Depósito): `GET /api/seguimiento-clientes/deposito/anual?anio=` (resumen mensual por bodeguista con las mismas reglas de minutos/errores que la pantalla Indicadores). Muestra mes contra mes, año contra año, gráfico y tipos de error por mes. Métricas: unidades por hora, % errores, errores, unidades, pedidos, horas, días trabajados, unidades por día y por pedido.
 - Menú lateral agrupado en Ventas / Depósito / Administración (`GRUPOS_MENU` en `gestion.html`, grupos plegables).
 - Frecuencia (ajuste): sin columna Día; la lista de zonas muestra el día de visita entre paréntesis; la frecuencia se muestra tal cual la tiene Gescom (`frecNorm` reconoce Semanal/Cada2Semanas/Cada4Semanas/Eventual y equivalentes en inglés; lo que no reconoce se muestra y se avisa). El supervisor y Administración ven y bajan el Excel (`controlSupAdm`). El Excel conserva los días de Gescom y avisa si la fecha de primera visita no cae en el día de la zona.
+
+## Descarga de la app Android
+- `descargar.html` (ruta `/descargar`): página con botón y pasos de instalación. `/beniq.apk` entrega `public/app/beniq.apk` (404 amable si falta). Enlace "Descargar la app para Android" al pie del ingreso de `index.html` (se oculta dentro del APK).
+- Para actualizar la app: reemplazar `public/app/beniq.apk` en GitHub (queda publicado en Render).
+
+## Cartelera semanal: semanas partidas por mes
+- `depSemanas(mes)` en `gestion.html`: las semanas (lun-vie) solo incluyen los días del mes elegido. Una semana que cruza de mes se ve partida: noviembre "5º SEM (30/11)" y diciembre "1º SEM (01/12 al 04/12)". Antes los días 01-04/12 no se podían ver en ningún mes.
+
+## Relevamiento de teléfonos (módulo provisorio, grupo Ventas, marcado NEW)
+- Tabla propia `clientes_telefono` (cliente_id PK, cliente_codigo, vendedor, telefono, sin_telefono, creado, actualizado). Gescom no se toca.
+- Vendedor, pestaña "Teléfonos": lista de sus clientes por zona; el número se guarda solo al salir del casillero (8 a 15 dígitos, `+` opcional); "No tiene" cuenta como resuelto. `GET/POST /api/vendedor/telefonos`.
+- Supervisor/administrador, pestaña "Teléfonos": avance por vendedor, nuevos cargados en los últimos 7 días, última carga, pendientes por vendedor y Excel con todos los números. `GET /api/seguimiento-clientes/telefonos/resumen | telefonos?vendedor= | telefonos/excel`.
+- Apagar al terminar: variable `TELEFONOS_ACTIVO=0` en Render (las pestañas desaparecen y las rutas responden 410; los datos quedan guardados).
+
+## Orden de reparto: zonas del mismo día unificadas
+- En "Por día" el chofer ve **un solo renglón por día**: si hay varias zonas el mismo día (ej. 3 pueblos el viernes) se juntan en un único recorrido ("Viernes · 3 zonas · 78 clientes").
+- Una propuesta de varias zonas se guarda con `ruta = '302+304+306'` (zonas unidas con `+`) y, si corresponde, `dia = 'lunes+martes'`. Cada ítem trae su `zona`; el Excel para Gescom usa esa zona por cliente.
+- Si las zonas juntas repiten números de orden (cada una tiene su 1, 2, 3...), el servidor arma un solo recorrido (una zona tras otra) y numera de corrido; el número original queda en `antesReal` y es el que sale en la columna "anterior" del Excel.
+- Días que un chofer reparte juntos: `UNIR_DIAS_DEFECTO` en `server/rutas/orden-de-reparto.js` (hoy MOSCA MAURO ALEXIS: lunes + martes) o variable de entorno `ORDEN_UNIR_DIAS` con JSON, ej. `{"MOSCA MAURO ALEXIS":[["lunes","martes"]]}`.
+- Las propuestas viejas por zona suelta no aparecen en la vista unificada (siguen en el panel del supervisor).
+
+## Administración: Cajas y unidades
+- Pestaña "Cajas y unidades" (rol adm / admin) en `gestion.html`, grupo Administración.
+- Tabla `articulos_caja(codigo PK, descripcion, unid_caja, actualizado)` en la base propia; se crea sola al primer uso.
+- Rutas en `server/rutas/clientes.js` (`/api/administracion/articulos-caja`): GET listar, POST alta/cambio (upsert por código), DELETE `?codigo=`, GET `/buscar?q=` (artículos activos de Gescom, solo lectura) y POST `/importar-reposicion` (trae de `repo_base` los que ya tienen unidades por caja, sin pisar los existentes).
+- Calculadora: la lista de cajas se guarda en el navegador (localStorage `beniq_cajas_lista`); las unidades se calculan con el catálogo vigente.

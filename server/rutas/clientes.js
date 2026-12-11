@@ -2223,6 +2223,90 @@ app.get('/api/seguimiento-clientes/telefonos/excel', controlSupAdm, telVigente, 
     }
 });
 
+// =====================================================================================
+// ARTÍCULOS: UNIDADES POR CAJA (administración)
+// Catálogo propio de artículos con las unidades que trae cada caja, para pasar "cajas cerradas" a unidades.
+// =====================================================================================
+let tablaCajasLista = false;
+async function asegurarTablaCajas() {
+    if (!db) throw new Error('Sin base propia (DATABASE_URL): no se puede guardar el catálogo de artículos');
+    if (tablaCajasLista) return;
+    await db.query(`CREATE TABLE IF NOT EXISTS articulos_caja (
+        codigo text PRIMARY KEY, descripcion text NOT NULL, unid_caja integer NOT NULL CHECK (unid_caja > 0),
+        actualizado timestamptz NOT NULL DEFAULT now())`);
+    tablaCajasLista = true;
+}
+const limpiarCodigoArt = v => String(v || '').trim().slice(0, 40);
+
+app.get('/api/administracion/articulos-caja', controlAdministracion, async (req, res) => {
+    try {
+        await asegurarTablaCajas();
+        const r = await db.query(`SELECT codigo, descripcion, unid_caja, actualizado FROM articulos_caja ORDER BY lower(descripcion), codigo`);
+        res.json({ articulos: r.rows });
+    } catch (err) { console.error('❌ [articulos-caja] listar:', err.message); res.status(500).json({ error: err.message }); }
+});
+
+// Alta o cambio de un artículo (si el código ya existe, se actualiza)
+app.post('/api/administracion/articulos-caja', controlAdministracion, async (req, res) => {
+    try {
+        const b = req.body || {};
+        const codigo = limpiarCodigoArt(b.codigo), descripcion = String(b.descripcion || '').trim().slice(0, 160);
+        const unid = Number(b.unid_caja);
+        if (!codigo) return res.status(400).json({ error: 'Falta el código del artículo' });
+        if (!descripcion) return res.status(400).json({ error: 'Falta el nombre del artículo' });
+        if (!Number.isInteger(unid) || unid < 1 || unid > 100000) return res.status(400).json({ error: 'Las unidades por caja tienen que ser un número entero mayor a 0' });
+        await asegurarTablaCajas();
+        const r = await db.query(`
+            INSERT INTO articulos_caja (codigo, descripcion, unid_caja) VALUES ($1,$2,$3)
+            ON CONFLICT (codigo) DO UPDATE SET descripcion = EXCLUDED.descripcion, unid_caja = EXCLUDED.unid_caja, actualizado = now()
+            RETURNING codigo, descripcion, unid_caja, (xmax = 0) AS nuevo`, [codigo, descripcion, unid]);
+        res.json({ ok: true, articulo: r.rows[0] });
+    } catch (err) { console.error('❌ [articulos-caja] guardar:', err.message); res.status(500).json({ error: err.message }); }
+});
+
+app.delete('/api/administracion/articulos-caja', controlAdministracion, async (req, res) => {
+    try {
+        const codigo = limpiarCodigoArt(req.query.codigo);
+        if (!codigo) return res.status(400).json({ error: 'Falta el código' });
+        await asegurarTablaCajas();
+        await db.query(`DELETE FROM articulos_caja WHERE codigo = $1`, [codigo]);
+        res.json({ ok: true });
+    } catch (err) { console.error('❌ [articulos-caja] borrar:', err.message); res.status(500).json({ error: err.message }); }
+});
+
+// Trae a la lista los artículos de la base de Reposición que ya tienen unidades por caja cargadas (solo los que todavía no están)
+app.post('/api/administracion/articulos-caja/importar-reposicion', controlAdministracion, async (req, res) => {
+    try {
+        await asegurarTablaCajas();
+        const r = await db.query(`
+            INSERT INTO articulos_caja (codigo, descripcion, unid_caja)
+            SELECT codigo, COALESCE(NULLIF(descripcion, ''), codigo), unid_caja FROM repo_base WHERE unid_caja > 0
+            ON CONFLICT (codigo) DO NOTHING`);
+        res.json({ ok: true, agregados: r.rowCount });
+    } catch (err) {
+        console.error('❌ [articulos-caja] importar:', err.message);
+        res.status(500).json({ error: /repo_base/.test(err.message) ? 'Todavía no hay base de Reposición cargada para importar.' : err.message });
+    }
+});
+
+// Para completar el alta: busca en Gescom por nombre o código y devuelve código + descripción (sin unidades, eso lo carga la persona)
+app.get('/api/administracion/articulos-caja/buscar', controlAdministracion, async (req, res) => {
+    try {
+        const palabras = String(req.query.q || '').trim().split(/\s+/).filter(Boolean).slice(0, 5).map(w => w.slice(0, 40));
+        if (!palabras.length || palabras.join('').length < 2) return res.json({ articulos: [] });
+        const act = await condicionItemActivo();
+        const params = [TENANT]; const conds = [];
+        palabras.forEach(w => { params.push('%' + w.replace(/[%_\\]/g, '\\$&') + '%'); conds.push(`(i.descripcion ILIKE $${params.length} OR i.codigo::text ILIKE $${params.length})`); });
+        const r = await pool.query(`
+            SELECT DISTINCT ON (i.codigo) i.codigo::text AS codigo, i.descripcion
+            FROM item i
+            WHERE i.tenant_id = $1${act.sql} AND ${conds.join(' AND ')}
+            ORDER BY i.codigo, i.descripcion
+            LIMIT 40`, params);
+        res.json({ articulos: r.rows });
+    } catch (err) { console.error('❌ [articulos-caja] buscar:', err.message); res.status(500).json({ error: err.message }); }
+});
+
 console.log('📊 Módulo provisorio de seguimiento de clientes y cobertura de marcas activo en /clientes');
 
 module.exports = {};
