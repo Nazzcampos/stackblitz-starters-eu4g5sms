@@ -108,6 +108,10 @@
   .tag{font-size:11px;padding:3px 9px;border-radius:999px;background:var(--panel2);color:var(--gris)}
   .tag.ok{background:rgba(24,214,160,.14);color:var(--ok)}
   .tag.av{background:rgba(255,184,63,.14);color:var(--aten)}
+  .tag.mal{background:rgba(240,82,101,.14);color:var(--mal)}
+  textarea{font:inherit;padding:8px 10px;border:1px solid var(--borde);border-radius:10px;background:var(--fondo);color:var(--texto);width:100%;min-height:84px;resize:vertical}
+  textarea:focus{outline:none;border-color:var(--azul2)}
+  .ru-badge{display:none;background:var(--mal);color:#fff;border-radius:999px;font-size:11px;font-weight:700;padding:1px 7px;margin-left:6px}
   .nuevo{font-size:11px;color:var(--ok);font-weight:700;margin-left:4px}
   .pos{color:var(--ok);font-weight:600}
   .neg{color:var(--mal);font-weight:600}
@@ -275,6 +279,7 @@
       <button class="tab" data-roles="sup" data-vista="vTelSup" title="Seguimiento de teléfonos"><svg class="i" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg><span>Teléfonos</span><b class="nuevo">NEW</b></button>
       <button class="tab" data-roles="bod enc" data-vista="vDeposito" title="Indicadores de depósito"><svg class="i" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg><span>Indicadores</span></button>
       <button class="tab" data-roles="bod enc" data-vista="vArticulos" title="Artículos"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span>Artículos</span></button>
+      <button class="tab" data-roles="bod enc" data-vista="vReunion" title="Reunión semanal"><svg class="i" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><span>Reunión semanal</span><b class="ru-badge" id="ruBadge"></b></button>
       <button class="tab" data-roles="adm" data-vista="vAdm" title="Resúmenes de cuenta"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span>Resúmenes de cuenta</span></button>
       <button class="tab" data-roles="adm" data-vista="vCarteles" title="Carteles de rack"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M7 9h10"/></svg><span>Carteles de rack</span></button>
       <button class="tab" data-roles="adm" data-vista="vCajas" title="Cajas y unidades"><svg class="i" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/><path d="M7.5 5.5 16.5 10.5"/></svg><span>Cajas y unidades</span></button>
@@ -687,6 +692,13 @@
       </div>
       <div class="tabla" id="tUsu"></div>
     </div>
+  </section>
+  <section class="vista" id="vReunion">
+    <div class="card">
+      <div class="top"><div><h2>Reunión semanal</h2><div class="sub" id="ruSub"></div></div></div>
+      <div class="chips" id="ruTabs"></div>
+    </div>
+    <div id="ruCuerpo"></div>
   </section>
   <section class="vista" id="vEvo">
     <div class="card">
@@ -1200,7 +1212,7 @@ setInterval(tickReloj, 30000); tickReloj();
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => $('#app').classList.remove('abierto')));
 
 // Arranque según el perfil
-const GRUPOS_MENU = [['Ventas', 'vVend vClientes vMarcas vCombos vCCC vRuteo vRechazos vFrec vTel vTelSup'], ['Depósito', 'vStock vDeposito vEvo vArticulos'], ['Administración', 'vAdm vCarteles vRepo vCajas vUsuarios']];
+const GRUPOS_MENU = [['Ventas', 'vVend vClientes vMarcas vCombos vCCC vRuteo vRechazos vFrec vTel vTelSup'], ['Depósito', 'vStock vDeposito vReunion vEvo vArticulos'], ['Administración', 'vAdm vCarteles vRepo vCajas vUsuarios']];
 function armarMenuGrupos(){
   const nav = document.querySelector('.tabs');
   GRUPOS_MENU.forEach(([nombre, vistas]) => {
@@ -1220,7 +1232,7 @@ function plegarGrupos(){
   });
 }
 armarMenuGrupos();
-function iniciar(){ iniciarBase(); plegarGrupos(); telEstado(); }
+function iniciar(){ iniciarBase(); plegarGrupos(); telEstado(); if (typeof ruBadge === 'function' && (getRol() === 'enc' || getRol() === 'bod' || esAdmin())) ruBadge(); }
 function iniciarBase(){
   $('#login').style.display = 'none';
   const rol = getRol(), sup = rol === 'sup', adm = rol === 'adm', bod = rol === 'bod', enc = rol === 'enc' || bod;
@@ -1271,6 +1283,7 @@ document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () =>
   if (vistaActual === 'vTelSup') cargarTelSup();
   if (vistaActual === 'vUsuarios') cargarUsuarios();
   if (vistaActual === 'vEvo') cargarEvo();
+  if (vistaActual === 'vReunion') ruIniciar();
   if (vistaActual === 'vCarteles') cargarCarteles();
   if (vistaActual === 'vCajas') cargarCajas();
   if (vistaActual === 'vRepo' && !REPO) cargarRepo();
@@ -1282,9 +1295,9 @@ document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () =>
 function actualizar(){
   if (vistaActual === 'vTel') { cargarTel(); return; }
   if (vistaActual === 'vTelSup') { cargarTelSup(); return; }
-  if (esAdmin()) { const m = { vAdm: cargarAdm, vCarteles: cargarCarteles, vCajas: cargarCajas, vRepo: cargarRepo, vArticulos: artBuscar, vUsuarios: cargarUsuarios, vFrec: cargarFrec, vEvo: cargarEvo }[vistaActual]; if (m) { m(); return; } }
+  if (esAdmin()) { const m = { vAdm: cargarAdm, vCarteles: cargarCarteles, vCajas: cargarCajas, vRepo: cargarRepo, vArticulos: artBuscar, vUsuarios: cargarUsuarios, vFrec: cargarFrec, vEvo: cargarEvo, vReunion: ruRecargar }[vistaActual]; if (m) { m(); return; } }
   if (getRol() === 'vend') { if (vistaActual === 'vFrec') cargarFrec(); else cargarRutaVend(RV && RV.dia, RV && RV.ruta); return; }
-  if (getRol() === 'enc' || getRol() === 'bod') { if (vistaActual === 'vArticulos') artBuscar(); else if (vistaActual === 'vEvo') cargarEvo(); else cargarDeposito(true); return; }
+  if (getRol() === 'enc' || getRol() === 'bod') { if (vistaActual === 'vArticulos') artBuscar(); else if (vistaActual === 'vEvo') cargarEvo(); else if (vistaActual === 'vReunion') ruRecargar(); else cargarDeposito(true); return; }
   if (getRol() === 'adm') { if (vistaActual === 'vCarteles') cargarCarteles(); else if (vistaActual === 'vCajas') cargarCajas(); else if (vistaActual === 'vRepo') cargarRepo(); else if (vistaActual === 'vFrec') cargarFrec(); else cargarAdm(); return; }
   cargar(true);
   if (vistaActual === 'vMarcas') cargarMarcas(true);
@@ -2685,6 +2698,280 @@ async function artPedir(codigo, btn){
 
 // ------------------------------------------------ ADMINISTRACIÓN: pedidos de cartel y PDF de carteles
 let CART_ADM = [];
+
+
+// ------------------------------------------------ DEPÓSITO: Reunión semanal (minutas, firmas y planes de acción)
+const RU = { sub: '', mes: '', bods: null, det: null, planes: {} };
+const ruGestiona = () => getRol() === 'enc' || esAdmin();
+const RU_ESTADO = { pendiente: 'Pendiente', en_curso: 'En curso', cumplido: 'Cumplido', no_cumplido: 'No cumplido' };
+const RU_CLASE = { cumplido_a_tiempo: ['Cumplido a tiempo', 'ok'], cumplido_tarde: ['Cumplido fuera de plazo', 'av'], no_cumplido: ['No cumplido', 'mal'], vencido: ['Vencido', 'mal'], en_plazo: ['En plazo', ''] };
+const RU_ESTREU = { borrador: 'Borrador', enviada: 'Enviada a firmar', cerrada: 'Cerrada' };
+const RU_ESTASIS = { pendiente: 'Sin firmar', firmado: 'Firmó en BeniQ', papel: 'Firmó en papel', ausente: 'Ausente' };
+const RU_INDIC = ['Errores de preparación', 'Unidades por hora', 'Rechazos', 'Retornos del camión', 'Faltantes de stock', 'Orden y limpieza', 'Seguridad', 'Otro'];
+const ruFecha = f => f ? String(f).split('-').reverse().join('/') : '';
+const ruTag = (t, c) => '<span class="tag ' + (c || '') + '">' + esc(t) + '</span>';
+const ruPost = (url, body, method) => api(url, { method: method || 'POST', body: JSON.stringify(body || {}) });
+const ruMasDias = n => { const d = new Date(hoyAR() + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+function ruIniciar(){
+  const g = ruGestiona();
+  $('#ruSub').textContent = g ? 'Armá la minuta de la reunión con los bodeguistas, mandala a firmar, cargá los planes de acción y controlá su cumplimiento.'
+    : 'Acá ves las minutas de las reuniones para firmarlas y consultás los planes de acción del equipo (solo lectura).';
+  const tabs = g ? [['reuniones', 'Reuniones'], ['planes', 'Planes de acción'], ['resumen', 'Resumen mensual']] : [['minutas', 'Mis minutas'], ['planes', 'Planes de acción']];
+  if (!tabs.some(t => t[0] === RU.sub)) RU.sub = tabs[0][0];
+  $('#ruTabs').innerHTML = tabs.map(([k, t]) => '<span class="chip" data-k="' + k + '" onclick="ruSub(\'' + k + '\')">' + t + '</span>').join('');
+  ruSub(RU.sub);
+}
+function ruSub(k){
+  RU.sub = k; RU.det = null;
+  document.querySelectorAll('#ruTabs .chip').forEach(c => c.classList.toggle('on', c.dataset.k === k));
+  ({ reuniones: ruLista, minutas: ruLista, planes: ruPlanes, resumen: ruResumen })[k]();
+}
+function ruRecargar(){ if (RU.det) ruAbrir(RU.det.id); else ruSub(RU.sub || 'reuniones'); ruBadge(); }
+async function ruBadge(){
+  try {
+    const r = await api('/api/reunion/pendientes'), b = $('#ruBadge');
+    if (!b) return;
+    b.textContent = r.n; b.style.display = r.n ? 'inline-block' : 'none'; b.title = r.n + ' ' + r.tipo;
+  } catch(e) { /* informativo */ }
+}
+const ruErr = e => { if (e.message !== 'sin PIN') alert(e.message); };
+
+// ---------- Lista de reuniones ----------
+async function ruLista(){
+  const g = ruGestiona();
+  if (!RU.mes) RU.mes = hoyAR().slice(0, 7);
+  $('#ruCuerpo').innerHTML = '<div class="card"><div class="filtros">' +
+    (g ? '<label>Mes <input type="month" id="ruMes" value="' + RU.mes + '" onchange="RU.mes=this.value;ruLista()"></label><button onclick="ruNueva()">+ Nueva reunión</button>' : '<span class="sub">Tocá "Abrir" para leer la minuta y firmarla.</span>') +
+    '</div><div class="tw" id="ruTabla"><div class="vacio">Cargando…</div></div></div>';
+  try {
+    const r = await api('/api/reunion/lista' + (g ? '?mes=' + encodeURIComponent(RU.mes) : ''));
+    const ab = id => '<button class="sec" onclick="ruAbrir(' + id + ')">Abrir</button>';
+    const f = g ? r.filas.map(x => [ruFecha(x.fecha), x.titulo, ruTag(RU_ESTREU[x.estado], x.estado === 'cerrada' ? 'ok' : x.estado === 'enviada' ? 'av' : ''), x.estado === 'borrador' ? '—' : x.firmaron + ' de ' + x.convocados, x.planes, ab(x.id)])
+      : r.filas.map(x => [ruFecha(x.fecha), x.titulo, ruTag(x.mi_estado === 'pendiente' ? 'Falta tu firma' : RU_ESTASIS[x.mi_estado], x.mi_estado === 'pendiente' ? 'mal' : 'ok'), x.mi_firma || '—', x.planes, ab(x.id)]);
+    $('#ruTabla').innerHTML = f.length ? tabla('ruLista', g ? ['Fecha', 'Reunión', 'Estado', 'Firmaron', 'Planes', ''] : ['Fecha', 'Reunión', 'Tu firma', 'Firmada el', 'Planes', ''], f, { txtCols: [1], html: [2, 5] })
+      : '<div class="vacio">' + (g ? 'No hay reuniones en este mes. Tocá "+ Nueva reunión".' : 'Todavía no te enviaron ninguna minuta.') + '</div>';
+  } catch(e) { $('#ruTabla').innerHTML = '<div class="vacio">' + esc(e.message) + '</div>'; }
+}
+async function ruAbrir(id){
+  try {
+    const d = await api('/api/reunion/detalle/' + id);
+    RU.det = d;
+    if (ruGestiona()) await ruForm(d); else ruMinuta(d);
+    window.scrollTo({ top: 0 });
+  } catch(e) { ruErr(e); }
+}
+function ruNueva(){ RU.det = null; ruForm(null); }
+
+// ---------- Planes (tabla compartida) ----------
+function ruPlanesHtml(filas, g, key){
+  RU.planes = RU.planes || {};
+  filas.forEach(p => { RU.planes[p.id] = p; });
+  if (!filas.length) return '<div class="vacio">No hay planes de acción para mostrar.</div>';
+  const sel = p => '<select onchange="ruEstado(' + p.id + ', this.value)">' + Object.entries(RU_ESTADO).map(([k, t]) => '<option value="' + k + '"' + (k === p.estado ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>';
+  const acc = p => '<button class="sec" title="Comentario de seguimiento" onclick="ruComentario(' + p.id + ')">💬</button> <button class="sec" title="Editar" onclick="ruEditarPlan(' + p.id + ')">✏️</button> <button class="sec" title="Borrar" onclick="ruBorrarPlan(' + p.id + ')">🗑</button>';
+  const cls = p => { const c = RU_CLASE[p.clase]; return ruTag(c[0] + (p.clase === 'cumplido_tarde' || p.clase === 'cumplido_a_tiempo' ? ' (' + ruFecha(p.fecha_cumplido) + ')' : ''), c[1]); };
+  const head = g ? ['Indicador', 'Acción', 'Responsable', 'Fecha límite', 'Estado', 'Situación', 'Seguimiento', ''] : ['Indicador', 'Acción', 'Responsable', 'Fecha límite', 'Estado', 'Situación', 'Seguimiento'];
+  const rows = filas.map(p => [p.indicador || '—', p.accion, p.responsable, ruFecha(p.fecha_limite), g ? sel(p) : RU_ESTADO[p.estado], cls(p), p.comentario || '', ...(g ? [acc(p)] : [])]);
+  const exp = filas.map(p => [p.indicador || '', p.accion, p.responsable, ruFecha(p.fecha_limite), RU_ESTADO[p.estado], RU_CLASE[p.clase][0], p.comentario || '']);
+  return '<div class="tw">' + tabla(key, head, rows, { txtCols: [0, 1, 2, 6], html: g ? [4, 5, 7] : [5], exportFilas: exp }) + '</div>';
+}
+function ruPlanForm(reunionId, resp){
+  return '<div class="filtros" id="ruPF" style="margin-bottom:10px"><input type="hidden" id="ruPId" value="">' +
+    '<label>Indicador <input id="ruPInd" list="ruIndList" placeholder="ej. Errores" style="width:170px" autocomplete="off"></label><datalist id="ruIndList">' + RU_INDIC.map(i => '<option value="' + i + '">').join('') + '</datalist>' +
+    '<label style="flex:1;min-width:240px">Acción a realizar <input id="ruPAcc" placeholder="Qué se va a hacer para mejorar" maxlength="600"></label>' +
+    '<label>Responsable <select id="ruPResp"><option value="">Todo el equipo</option>' + (resp || []).map(b => '<option value="' + b.id + '">' + esc(b.nombre) + '</option>').join('') + '</select></label>' +
+    '<label>Fecha límite <input type="date" id="ruPFec" value="' + ruMasDias(7) + '"></label>' +
+    '<button onclick="ruGuardarPlan(' + (reunionId || 'null') + ')" id="ruPBtn">Agregar plan</button><button class="sec" onclick="ruLimpiarPlan()">Limpiar</button></div>';
+}
+function ruLimpiarPlan(){ $('#ruPId').value = ''; $('#ruPInd').value = ''; $('#ruPAcc').value = ''; $('#ruPResp').value = ''; $('#ruPFec').value = ruMasDias(7); $('#ruPBtn').textContent = 'Agregar plan'; }
+function ruEditarPlan(id){
+  const p = RU.planes[id]; if (!p || !$('#ruPF')) return;
+  $('#ruPId').value = id; $('#ruPInd').value = p.indicador; $('#ruPAcc').value = p.accion; $('#ruPResp').value = p.responsable_id || ''; $('#ruPFec').value = p.fecha_limite;
+  $('#ruPBtn').textContent = 'Guardar cambios'; $('#ruPF').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('#ruPAcc').focus();
+}
+async function ruGuardarPlan(reunionId){
+  try {
+    await ruPost('/api/reunion/plan', { id: $('#ruPId').value, reunion_id: reunionId, indicador: $('#ruPInd').value, accion: $('#ruPAcc').value, responsable_id: $('#ruPResp').value, fecha_limite: $('#ruPFec').value });
+    ruLimpiarPlan(); ruRefrescarPlanes();
+  } catch(e) { ruErr(e); }
+}
+async function ruEstado(id, est){
+  const p = RU.planes[id];
+  let fecha = null;
+  if (est === 'cumplido') {
+    const f = prompt('¿Qué día se cumplió? (AAAA-MM-DD)', hoyAR());
+    if (f === null) { ruRefrescarPlanes(); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f.trim())) { alert('Fecha inválida. Usá el formato AAAA-MM-DD, por ejemplo ' + hoyAR()); ruRefrescarPlanes(); return; }
+    fecha = f.trim();
+  }
+  try { await ruPost('/api/reunion/plan/' + id + '/estado', { estado: est, fecha_cumplido: fecha, comentario: p ? p.comentario : undefined }); } catch(e) { ruErr(e); }
+  ruRefrescarPlanes(); ruBadge();
+}
+async function ruComentario(id){
+  const p = RU.planes[id];
+  const c = prompt('Seguimiento del plan (qué se hizo, qué falta):', p.comentario || '');
+  if (c === null) return;
+  try { await ruPost('/api/reunion/plan/' + id + '/estado', { estado: p.estado, fecha_cumplido: p.fecha_cumplido || null, comentario: c }); } catch(e) { ruErr(e); }
+  ruRefrescarPlanes();
+}
+async function ruBorrarPlan(id){
+  if (!confirm('¿Borrar este plan de acción?')) return;
+  try { await ruPost('/api/reunion/plan/' + id, {}, 'DELETE'); } catch(e) { ruErr(e); }
+  ruRefrescarPlanes();
+}
+// Vuelve a pintar solo los planes (así no se pierde lo que el encargado está escribiendo en la minuta)
+async function ruRefrescarPlanes(){
+  if ($('#ruPlanesReu') && RU.det) {
+    try {
+      const r = await api('/api/reunion/planes?ver=todos&reunion=' + RU.det.id);
+      $('#ruPlanesReu').innerHTML = ruPlanesHtml(r.filas, true, 'ruPlanesReu');
+      const ab = await api('/api/reunion/planes?ver=abiertos');
+      const otros = ab.filas.filter(p => p.reunion_id !== RU.det.id);
+      $('#ruPlanesAbiertos').innerHTML = otros.length ? ruPlanesHtml(otros, true, 'ruPlanesAbi') : '<div class="vacio">No hay otros planes abiertos. 👏</div>';
+    } catch(e) { ruErr(e); }
+  } else if (RU.sub === 'planes') ruPlanesCargar();
+}
+
+// ---------- Pestaña Planes de acción ----------
+async function ruPlanes(){
+  const g = ruGestiona();
+  if (g && !RU.bods) { try { RU.bods = await api('/api/reunion/bodeguistas'); } catch(e) { RU.bods = []; } }
+  $('#ruCuerpo').innerHTML = (g ? '<div class="card"><div class="top"><div><h2>Nuevo plan de acción</h2></div></div>' + ruPlanForm(null, RU.bods) + '</div>' : '') +
+    '<div class="card"><div class="filtros"><label>Ver <select id="ruVer" onchange="ruPlanesCargar()"><option value="abiertos">Abiertos</option><option value="cerrados">Cerrados</option><option value="todos">Todos</option></select></label>' +
+    (g ? '<label>Responsable <select id="ruFResp" onchange="ruPlanesCargar()"><option value="">Todos</option>' + RU.bods.map(b => '<option value="' + b.id + '">' + esc(b.nombre) + '</option>').join('') + '</select></label>' : '') +
+    '<label>Mes límite <input type="month" id="ruFMes" onchange="ruPlanesCargar()"></label><button class="sec" onclick="$(\'#ruFMes\').value=\'\';ruPlanesCargar()">Todos los meses</button>' +
+    '<button onclick="exportar(\'ruPlanes\',\'planes_de_accion\')">Descargar CSV</button></div><div id="ruPlanesTabla"><div class="vacio">Cargando…</div></div></div>';
+  ruPlanesCargar();
+}
+async function ruPlanesCargar(){
+  if (!$('#ruVer')) return;
+  const q = new URLSearchParams({ ver: $('#ruVer').value });
+  if ($('#ruFMes').value) q.set('mes', $('#ruFMes').value);
+  if ($('#ruFResp') && $('#ruFResp').value) q.set('responsable', $('#ruFResp').value);
+  try { const r = await api('/api/reunion/planes?' + q); $('#ruPlanesTabla').innerHTML = ruPlanesHtml(r.filas, ruGestiona(), 'ruPlanes'); }
+  catch(e) { $('#ruPlanesTabla').innerHTML = '<div class="vacio">' + esc(e.message) + '</div>'; }
+}
+
+// ---------- Minuta: vista del encargado (se arma, se envía a firmar, se cierra) ----------
+async function ruForm(d){
+  try { if (!RU.bods) RU.bods = await api('/api/reunion/bodeguistas'); } catch(e) { RU.bods = []; }
+  const conv = new Set(d ? d.asistencia.map(a => a.usuario_id) : RU.bods.map(b => b.id));
+  const cerrada = d && d.estado === 'cerrada', dis = cerrada ? ' disabled' : '';
+  const ta = (id, rot, v, ph) => '<label style="flex:1 1 100%">' + rot + '<textarea id="' + id + '" maxlength="4000" placeholder="' + ph + '"' + dis + '>' + esc(v || '') + '</textarea></label>';
+  let h = '<div class="card"><div class="top"><div><h2>' + (d ? 'Reunión del ' + ruFecha(d.fecha) : 'Nueva reunión') + (d ? ' ' + ruTag(RU_ESTREU[d.estado], d.estado === 'cerrada' ? 'ok' : d.estado === 'enviada' ? 'av' : '') : '') + '</h2>' +
+    '<div class="sub">' + (d ? 'Armada por ' + esc(d.creada_por) + (d.enviada ? ' · enviada a firmar el ' + d.enviada : '') : 'Completá la minuta, guardala y después mandala a firmar a los bodeguistas.') + '</div></div>' +
+    '<button class="sec" onclick="ruSub(\'reuniones\')">← Volver</button></div>' +
+    '<div class="filtros"><label>Fecha <input type="date" id="ruFecha" value="' + (d ? d.fecha : hoyAR()) + '"' + dis + '></label>' +
+    '<label style="flex:1;min-width:240px">Título <input id="ruTitulo" maxlength="120" value="' + esc(d ? d.titulo : 'Reunión semanal de depósito') + '"' + dis + '></label></div>' +
+    '<div class="filtros">' +
+    ta('ruTemas', 'Temas tratados', d && d.temas, 'Qué se habló en la reunión') +
+    ta('ruIndic', 'Indicadores revisados (errores, unidades por hora, etc.)', d && d.indicadores, 'Ej: Errores de preparación 12 (meta 8). Unidades por hora 94 (meta 100).') +
+    ta('ruAcu', 'Acuerdos y capacitación', d && d.acuerdos, 'Qué se acordó o en qué se capacitó al equipo') +
+    '</div><div class="filtros"><span class="sub" style="width:100%">Bodeguistas convocados</span>' +
+    (RU.bods.length ? RU.bods.map(b => '<label style="flex-direction:row;align-items:center;gap:6px;color:var(--texto);font-size:13px"><input type="checkbox" class="ruConv" value="' + b.id + '"' + (conv.has(b.id) ? ' checked' : '') + dis + '> ' + esc(b.nombre) + '</label>').join('') : '<span class="sub">No hay usuarios con rol bodeguista. Creálos en Usuarios.</span>') + '</div>' +
+    '<div class="filtros" style="margin-bottom:0">' + (cerrada ? '' : '<button class="sec" onclick="ruGuardar(false)">Guardar</button>') +
+    (d && d.estado === 'enviada' ? '<button class="sec" onclick="ruGuardar(true)">Guardar y reenviar</button>' : (!d || d.estado === 'borrador') && !cerrada ? '<button onclick="ruGuardar(true)">Guardar y mandar a firmar</button>' : '') +
+    (d ? '<button class="sec" onclick="ruImprimir()">🖨 Imprimir hoja</button>' : '') +
+    (d && d.estado === 'enviada' ? '<button class="sec" onclick="ruCerrar(' + d.id + ')">Cerrar reunión</button>' : '') +
+    (d && d.estado === 'cerrada' ? '<button class="sec" onclick="ruReabrir(' + d.id + ')">Reabrir</button>' : '') +
+    (d && d.estado === 'borrador' ? '<button class="sec" style="color:var(--mal)" onclick="ruBorrar(' + d.id + ')">Borrar</button>' : '') + '</div></div>';
+  if (d) {
+    h += '<div class="card"><div class="top"><div><h2>Asistencia y firmas</h2><div class="sub">' + (d.estado === 'borrador' ? 'Todavía no se envió: los bodeguistas no ven la minuta.' : 'Cada bodeguista firma desde su usuario con su contraseña. Si alguien firmó la hoja impresa, marcalo como "Firmó en papel".') + '</div></div></div><div class="tw">' +
+      (d.asistencia.length ? tabla('ruAsis', ['Bodeguista', 'Estado', 'Firmado el', 'Nota', ''], d.asistencia.map(a => [a.nombre,
+        ruTag(RU_ESTASIS[a.estado], a.estado === 'pendiente' ? 'mal' : a.estado === 'ausente' ? 'av' : 'ok'), a.firmado || '—', a.nota || '',
+        cerrada ? '' : '<button class="sec" onclick="ruMarcar(' + d.id + ',' + a.usuario_id + ',\'papel\')">Firmó en papel</button> <button class="sec" onclick="ruMarcar(' + d.id + ',' + a.usuario_id + ',\'ausente\')">Ausente</button> <button class="sec" onclick="ruMarcar(' + d.id + ',' + a.usuario_id + ',\'pendiente\')">Deshacer</button>']),
+        { txtCols: [0, 3], html: [1, 4], exportFilas: d.asistencia.map(a => [a.nombre, RU_ESTASIS[a.estado], a.firmado || '', a.nota || '', '']) }) : '<div class="vacio">No hay convocados.</div>') +
+      '</div></div>' +
+      '<div class="card"><div class="top"><div><h2>Planes de acción de esta reunión</h2><div class="sub">Cada plan lleva responsable y fecha límite. El estado se actualiza acá y en la pestaña "Planes de acción".</div></div></div>' +
+      ruPlanForm(d.id, RU.bods) + '<div id="ruPlanesReu"><div class="vacio">Cargando…</div></div></div>' +
+      '<div class="card"><div class="top"><div><h2>Para repasar: planes abiertos de otras reuniones</h2><div class="sub">Revisalos en la reunión y actualizá si se cumplieron.</div></div></div><div id="ruPlanesAbiertos"><div class="vacio">Cargando…</div></div></div>';
+  }
+  $('#ruCuerpo').innerHTML = h;
+  if (d) ruRefrescarPlanes();
+}
+async function ruGuardar(enviar){
+  const conv = [...document.querySelectorAll('.ruConv:checked')].map(c => Number(c.value));
+  if (enviar && !conv.length) { alert('Elegí al menos un bodeguista convocado.'); return; }
+  if (enviar && !confirm('Se va a enviar la minuta a ' + conv.length + ' bodeguista(s) para que la firmen. ¿Seguimos?')) return;
+  try {
+    const r = await ruPost('/api/reunion/guardar', { id: RU.det && RU.det.id, fecha: $('#ruFecha').value, titulo: $('#ruTitulo').value, temas: $('#ruTemas').value, indicadores: $('#ruIndic').value, acuerdos: $('#ruAcu').value, convocados: conv });
+    if (enviar) await ruPost('/api/reunion/enviar/' + r.id);
+    await ruAbrir(r.id);
+    if (enviar) alert('Listo: la minuta quedó enviada. Los bodeguistas la ven en su usuario, en Depósito > Reunión semanal.');
+  } catch(e) { ruErr(e); }
+}
+async function ruCerrar(id){ if (!confirm('¿Cerrar la reunión? Después no se puede editar (se puede reabrir).')) return; try { await ruPost('/api/reunion/cerrar/' + id); ruAbrir(id); } catch(e) { ruErr(e); } }
+async function ruReabrir(id){ try { await ruPost('/api/reunion/reabrir/' + id); ruAbrir(id); } catch(e) { ruErr(e); } }
+async function ruBorrar(id){ if (!confirm('¿Borrar este borrador?')) return; try { await ruPost('/api/reunion/' + id, {}, 'DELETE'); ruSub('reuniones'); } catch(e) { ruErr(e); } }
+async function ruMarcar(id, uid, estado){
+  let nota = '';
+  if (estado === 'ausente') { nota = prompt('Motivo de la ausencia (opcional):', '') || ''; }
+  try { await ruPost('/api/reunion/asistencia/' + id, { usuario_id: uid, estado, nota }); const d = await api('/api/reunion/detalle/' + id); RU.det = d; ruRefrescarAsistencia(d); } catch(e) { ruErr(e); }
+}
+function ruRefrescarAsistencia(d){ // se repinta la minuta completa solo si no hay nada escrito sin guardar: es lo más simple y seguro
+  const sucio = ['ruTemas', 'ruIndic', 'ruAcu'].some((k, i) => { const v = [d.temas, d.indicadores, d.acuerdos][i]; return $('#' + k) && $('#' + k).value !== v; });
+  if (sucio && !confirm('Hay texto de la minuta sin guardar. Si seguís, se pierde. ¿Continuar?')) return;
+  ruForm(d);
+}
+
+// ---------- Minuta: vista del bodeguista (leer y firmar) ----------
+function ruMinuta(d){
+  const bloque = (t, v) => v ? '<h3 style="margin:14px 0 4px;font-size:14px">' + t + '</h3><div style="white-space:pre-wrap;color:var(--texto)">' + esc(v) + '</div>' : '';
+  const mi = d.mi || {}, firmada = mi.estado === 'firmado' || mi.estado === 'papel';
+  let firma;
+  if (firmada) firma = '<div class="tag ok" style="font-size:14px;padding:8px 14px">✔ ' + RU_ESTASIS[mi.estado] + (mi.firmado ? ' el ' + mi.firmado : '') + '</div>';
+  else if (d.estado !== 'enviada') firma = '<div class="sub">Esta reunión ya fue cerrada' + (mi.estado === 'ausente' ? ': figurás como ausente' : '') + '.</div>';
+  else firma = '<div class="filtros" style="margin-bottom:0"><label style="flex:1;min-width:220px">Tu contraseña de BeniQ (es tu firma) <input type="password" id="ruClave" autocomplete="current-password" onkeydown="if(event.key===\'Enter\')ruFirmar(' + d.id + ')"></label>' +
+    '<label style="flex:1;min-width:200px">Comentario (opcional) <input id="ruNota" maxlength="300"></label><button onclick="ruFirmar(' + d.id + ')">✍️ Firmar: confirmo mi asistencia</button></div>' +
+    '<div class="sub" style="margin-top:6px">Al firmar confirmás que estuviste en la reunión y que tomaste conocimiento de los temas y planes de acción.</div>';
+  $('#ruCuerpo').innerHTML = '<div class="card"><div class="top"><div><h2>' + esc(d.titulo) + ' · ' + ruFecha(d.fecha) + '</h2><div class="sub">Armada por ' + esc(d.creada_por) + (d.enviada ? ' · enviada el ' + d.enviada : '') + '</div></div><button class="sec" onclick="ruSub(\'minutas\')">← Volver</button></div>' +
+    bloque('Temas tratados', d.temas) + bloque('Indicadores revisados', d.indicadores) + bloque('Acuerdos y capacitación', d.acuerdos) + '</div>' +
+    '<div class="card"><div class="top"><div><h2>Planes de acción de esta reunión</h2></div></div>' + ruPlanesHtml(d.planes.map(p => p), false, 'ruPlanesMin') + '</div>' +
+    '<div class="card"><div class="top"><div><h2>Tu firma</h2></div></div>' + firma + '</div>';
+}
+async function ruFirmar(id){
+  const clave = $('#ruClave').value;
+  if (!clave) { alert('Escribí tu contraseña para firmar.'); return; }
+  try { await ruPost('/api/reunion/firmar/' + id, { clave, nota: $('#ruNota').value }); await ruAbrir(id); ruBadge(); } catch(e) { ruErr(e); }
+}
+
+// ---------- Hoja imprimible (reemplaza el Excel con firmas en papel) ----------
+function ruImprimir(){
+  const d = RU.det; if (!d) return;
+  const v = (id, o) => $('#' + id) ? $('#' + id).value : o;
+  const w = window.open('', '_blank');
+  if (!w) { alert('Permití las ventanas emergentes para imprimir.'); return; }
+  const bloque = (t, x) => x ? '<h3>' + t + '</h3><div class="tx">' + esc(x) + '</div>' : '';
+  const planes = d.planes.length ? '<h3>Planes de acción</h3><table><thead><tr><th>Indicador</th><th>Acción</th><th>Responsable</th><th>Fecha límite</th><th>Estado</th></tr></thead><tbody>' +
+    d.planes.map(p => '<tr><td>' + esc(p.indicador) + '</td><td>' + esc(p.accion) + '</td><td>' + esc(p.responsable) + '</td><td>' + ruFecha(p.fecha_limite) + '</td><td>' + RU_ESTADO[p.estado] + '</td></tr>').join('') + '</tbody></table>' : '';
+  const asis = '<h3>Asistencia</h3><table><thead><tr><th>Nombre</th><th>Estado</th><th style="width:38%">Firma</th></tr></thead><tbody>' +
+    d.asistencia.map(a => '<tr style="height:38px"><td>' + esc(a.nombre) + '</td><td>' + RU_ESTASIS[a.estado] + (a.firmado ? ' · ' + a.firmado : '') + '</td><td></td></tr>').join('') + '</tbody></table>';
+  w.document.write('<!doctype html><meta charset="utf-8"><title>Reunión semanal</title><style>body{font:12px Arial,sans-serif;margin:18px;color:#000}h1{font-size:18px;margin:0 0 2px}h3{font-size:13px;margin:14px 0 4px}.tx{white-space:pre-wrap;border:1px solid #bbb;padding:6px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #888;padding:4px 6px;text-align:left}th{background:#e8e8e8}</style>' +
+    '<h1>REUNIÓN SEMANAL DE DEPÓSITO · ' + ruFecha(v('ruFecha', d.fecha)) + '</h1><div>' + esc(v('ruTitulo', d.titulo)) + ' · Encargado: ' + esc(d.creada_por) + '</div>' +
+    bloque('Temas tratados', v('ruTemas', d.temas)) + bloque('Indicadores revisados', v('ruIndic', d.indicadores)) + bloque('Acuerdos y capacitación', v('ruAcu', d.acuerdos)) + planes + asis);
+  w.document.close(); w.focus(); setTimeout(() => w.print(), 300);
+}
+
+// ---------- Resumen mensual ----------
+async function ruResumen(){
+  if (!RU.mes) RU.mes = hoyAR().slice(0, 7);
+  $('#ruCuerpo').innerHTML = '<div class="card"><div class="filtros" style="margin-bottom:0"><label>Mes <input type="month" id="ruMesR" value="' + RU.mes + '" onchange="RU.mes=this.value;ruResumen()"></label><span class="sub">Cuenta los planes cuya fecha límite cae dentro del mes.</span></div></div><div id="ruRes"><div class="vacio">Calculando…</div></div>';
+  try {
+    const r = await api('/api/reunion/resumen?mes=' + encodeURIComponent(RU.mes));
+    const g = r.general, pc = x => x == null ? '—' : String(x).replace('.', ',') + '%';
+    const kpi = (v, l, c) => '<div class="kpi"><div class="v"' + (c ? ' style="color:var(' + c + ')"' : '') + '>' + v + '</div><div class="l">' + l + '</div></div>';
+    const filaC = x => [x.nombre, x.total, x.cumplido_a_tiempo, x.cumplido_tarde, x.no_cumplido, x.vencido, x.en_plazo, pc(x.pct_cumplimiento), pc(x.pct_a_tiempo)];
+    const headC = n => [n, 'Planes', 'A tiempo', 'Fuera de plazo', 'No cumplidos', 'Vencidos', 'En plazo', '% cumplimiento', '% a tiempo'];
+    const hay = g.total > 0;
+    $('#ruRes').innerHTML = '<div class="kpis">' + kpi(r.reuniones.length, 'Reuniones del mes') + kpi(g.total, 'Planes del mes') + kpi(pc(g.pct_cumplimiento), 'Cumplimiento', '--ok') + kpi(pc(g.pct_a_tiempo), 'Cumplidos a tiempo') + kpi(g.vencido, 'Vencidos sin cerrar', g.vencido ? '--mal' : null) + kpi(g.no_cumplido, 'No cumplidos', g.no_cumplido ? '--mal' : null) + '</div>' +
+      '<div class="card"><div class="top"><div><h2>Cumplimiento por responsable</h2></div><button onclick="exportar(\'ruResResp\',\'cumplimiento_por_responsable\')">Descargar CSV</button></div><div class="tw">' + (hay ? tabla('ruResResp', headC('Responsable'), r.por_responsable.map(filaC), { txtCols: [0] }) : '<div class="vacio">No hay planes con fecha límite en este mes.</div>') + '</div></div>' +
+      '<div class="card"><div class="top"><div><h2>Cumplimiento por indicador</h2></div><button onclick="exportar(\'ruResInd\',\'cumplimiento_por_indicador\')">Descargar CSV</button></div><div class="tw">' + (hay ? tabla('ruResInd', headC('Indicador'), r.por_indicador.map(filaC), { txtCols: [0] }) : '<div class="vacio">—</div>') + '</div></div>' +
+      '<div class="card"><div class="top"><div><h2>Asistencia a las reuniones</h2><div class="sub">Firmas en BeniQ o en papel sobre las reuniones enviadas del mes.</div></div><button onclick="exportar(\'ruResAsis\',\'asistencia_reuniones\')">Descargar CSV</button></div><div class="tw">' +
+      (r.asistencia.length ? tabla('ruResAsis', ['Bodeguista', 'Convocado', 'Firmó', 'Ausente', 'Sin firmar', '% asistencia'], r.asistencia.map(a => [a.nombre, a.convocado, a.firmo, a.ausente, a.pendiente, pc(a.pct)]), { txtCols: [0] }) : '<div class="vacio">No hubo reuniones enviadas en este mes.</div>') + '</div></div>' +
+      '<div class="card"><div class="top"><div><h2>Detalle de los planes del mes</h2></div><button onclick="exportar(\'ruResPlanes\',\'planes_del_mes\')">Descargar CSV</button></div>' + ruPlanesHtml(r.planes, false, 'ruResPlanes') + '</div>';
+  } catch(e) { $('#ruRes').innerHTML = '<div class="vacio">' + esc(e.message) + '</div>'; }
+}
 
 // ---------- Reposición ----------
 let REPO = null;
