@@ -1802,8 +1802,11 @@ app.get('/api/seguimiento-clientes/rechazos', controlSupervisor, async (req, res
 //  REPOSICIÓN (Administración): sugerido Almacenamiento -> Picking y viaje del bodeguista desde Externo
 //  Reglas: Picking = DIAS_PICKING días de venta (2), Almacenamiento = DIAS_ALM días (4). Externo guarda pallets que
 //  el bodeguista trae a la mañana. Stock por depósito = el mismo de la pestaña Stock (Gescom). Venta diaria = unidades
-//  vendidas / días con venta en la ventana. Bulto/pallet/slotting: tabla repo_base (se carga sola desde
-//  server/datos/repo-base.json, que sale de las hojas BultoxPalet y Slotting del Excel de reposición).
+//  vendidas / días con venta en la ventana. La LISTA de artículos sale de Gescom (los que figuran en la tabla stock con
+//  stock en Picking/Almacenamiento/Externo o con ventas en la ventana), así un artículo nuevo aparece solo.
+//  Bulto/pallet/slotting: tabla repo_base (se carga sola desde server/datos/repo-base.json, que sale de las hojas
+//  BultoxPalet y Slotting del Excel de reposición). Los artículos que no están en repo_base se marcan como NUEVOS: si ya
+//  tienen unidades por caja (pestaña "Cajas y unidades") se calculan, y si no, quedan en el panel de nuevos para completarlos.
 // =====================================================================
 let tablaRepoLista = false, repoBaseJson = null;
 async function asegurarTablaRepo() {
@@ -1835,15 +1838,21 @@ app.get('/api/administracion/reposicion', controlAdministracion, async (req, res
         try { await asegurarTablaRepo(); base = db ? (await db.query(`SELECT * FROM repo_base`)).rows : leerRepoJson(); }
         catch (e) { base = leerRepoJson(); }
         const bm = new Map(base.map(a => [String(a.codigo), a]));
+        // Unidades por caja cargadas a mano en "Cajas y unidades": sirven para los artículos que todavía no están en repo_base
+        const cajasMan = new Map();
+        if (db) { try { (await db.query(`SELECT codigo, unid_caja FROM articulos_caja`)).rows.forEach(r => cajasMan.set(String(r.codigo), Number(r.unid_caja))); } catch (e) { /* tabla todavía no creada */ } }
 
-        // Stock por depósito (mismo origen que la pestaña Stock)
+        // Stock por depósito (mismo origen que la pestaña Stock). Se recorren TODOS los artículos de Gescom, no solo los de repo_base
         const st = await obtenerStock(req.query.refresh === '1');
         const colCant = (st.cantidades.find(c => c.nombre === 'cantidad') || st.cantidades.find(c => c.rol === 'cant') || {}).clave;
         if (!colCant) throw new Error('La tabla stock no tiene columna de cantidad.');
         const stock = new Map(); // codigo -> {p,a,e}
+        const descGescom = new Map(), enStock = new Set();
         st.filas.forEach(f => {
             const c = String(f.codigo || '').trim();
-            if (!bm.has(c)) return;
+            if (!c) return;
+            enStock.add(c);
+            if (f.descripcion && !descGescom.has(c)) descGescom.set(c, String(f.descripcion).trim());
             const d = normDep(f.deposito);
             const k = d.startsWith('picking') ? 'p' : d.startsWith('almacen') ? 'a' : d.startsWith('externo') ? 'e' : null;
             if (!k) return;
@@ -1851,7 +1860,7 @@ app.get('/api/administracion/reposicion', controlAdministracion, async (req, res
             stock.get(c)[k] += Number(f[colCant]) || 0;
         });
 
-        // Venta diaria: unidades vendidas / días con venta
+        // Venta diaria: unidades vendidas / días con venta (de todos los artículos vendidos)
         const filtro = await filtroAnuladas();
         const hoy = hoyAR();
         const desde = sumarDias(hoy, -vent);
@@ -1860,8 +1869,7 @@ app.get('/api/administracion/reposicion', controlAdministracion, async (req, res
             FROM venta v JOIN venta_item vi ON vi.venta_id = v.id AND vi.tenant_id = v.tenant_id
             WHERE v.tenant_id = $1 AND v.tipo_comprobante_codigo LIKE 'FAC%'
               AND v.fecha_entrega >= $2::date AND v.fecha_entrega < $3::date${filtro}
-              AND vi.item_codigo::text = ANY($4::text[])
-            GROUP BY 1`, [TENANT, desde, hoy, [...bm.keys()]]);
+            GROUP BY 1`, [TENANT, desde, hoy]);
         const dr = await pool.query(`
             SELECT COUNT(DISTINCT v.fecha_entrega::date)::int AS d FROM venta v
             WHERE v.tenant_id = $1 AND v.tipo_comprobante_codigo LIKE 'FAC%' AND v.fecha_entrega >= $2::date AND v.fecha_entrega < $3::date${filtro}`,
@@ -1869,8 +1877,15 @@ app.get('/api/administracion/reposicion', controlAdministracion, async (req, res
         const dias = Math.max(1, dr.rows[0].d);
         const vm = new Map(vr.rows.map(r => [r.codigo, r.u]));
 
-        const filas = [];
-        bm.forEach((a, c) => {
+        // Artículos de la grilla: los de repo_base + los de Gescom que están en stock (cualquier depósito) y se mueven (venta o stock)
+        const codigos = new Set(bm.keys());
+        enStock.forEach(c => { if (!bm.has(c) && (vm.get(c) > 0 || (stock.get(c) && (stock.get(c).p || stock.get(c).a || stock.get(c).e)))) codigos.add(c); });
+
+        const filas = [], nuevos = [];
+        codigos.forEach(c => {
+            const base = bm.get(c);
+            const esNuevo = !base;
+            const a = base || { descripcion: descGescom.get(c) || c, marca: '', slotting: 0, unid_caja: cajasMan.get(c) || 0, cajas_pallet: 0 };
             const s = stock.get(c) || { p: 0, a: 0, e: 0 };
             const v = (vm.get(c) || 0) / dias;
             if (!v && !s.p && !s.a && !s.e) return;
@@ -1890,20 +1905,45 @@ app.get('/api/administracion/reposicion', controlAdministracion, async (req, res
             const palTraer = uxp && faltaAlm > 0 ? Math.min(Math.ceil(faltaAlm / uxp), palExt) : 0;
             const palNecesarios = uxp && faltaAlm > 0 ? Math.ceil(faltaAlm / uxp) : 0;
             const estado = v > 0 && s.p <= v ? 'Urgente' : (s.p < sugP ? 'Reponer' : 'OK');
-            filas.push({ codigo: c, descripcion: a.descripcion, marca: a.marca || '', slotting: a.slotting || 0, uxb, cxp,
+            filas.push({ codigo: c, descripcion: a.descripcion, marca: a.marca || '', slotting: a.slotting || 0, uxb, cxp, nuevo: esNuevo,
                 vta: Math.round(v * 100) / 100, pick: s.p, alm: s.a, ext: s.e,
                 dias_pick: v > 0 ? Math.round(s.p / v * 10) / 10 : null, dias_alm: v > 0 ? Math.round(s.a / v * 10) / 10 : null,
                 sug_pick: sugP, falta, bultos, unidades, pal_cerrados: palCerr, bultos_sueltos: bultosSueltos, sin_alm_bultos: sinAlm,
                 pick_desp: s.p + unidades, alm_desp: almDesp, obj_alm: objA,
                 pal_traer: palTraer, pal_necesarios: palNecesarios, pal_ext: palExt, estado,
                 sin_datos: !uxb || !cxp });
+            // Artículo de Gescom que no está en la base de reposición: se avisa para completarlo (solo si se mueve o hay que reponer)
+            if (esNuevo) nuevos.push({ codigo: c, descripcion: a.descripcion, vta: Math.round(v * 100) / 100, pick: s.p, alm: s.a, ext: s.e,
+                falta_unidades: falta, uxb, cxp, estado });
         });
         filas.sort((x, y) => (x.slotting || 9999) - (y.slotting || 9999) || String(x.descripcion).localeCompare(String(y.descripcion)));
-        res.json({ actualizado: st.actualizado, ventana: vent, dias_con_venta: dias, desde, hasta: hoy, dias_picking: dPick, dias_alm: dAlm, filas });
+        nuevos.sort((x, y) => (y.falta_unidades - x.falta_unidades) || String(x.descripcion).localeCompare(String(y.descripcion)));
+        res.json({ actualizado: st.actualizado, ventana: vent, dias_con_venta: dias, desde, hasta: hoy, dias_picking: dPick, dias_alm: dAlm, filas, nuevos });
     } catch (err) {
         console.error('❌ [clientes] Error en reposición:', err.message);
         res.status(500).json({ error: err.message });
     }
+});
+
+// Completar o corregir la ficha de un artículo (unidades por caja, cajas por pallet, slotting) en repo_base
+app.post('/api/administracion/reposicion/base', controlAdministracion, async (req, res) => {
+    try {
+        if (!db) return res.status(503).json({ error: 'Sin base propia (DATABASE_URL): no se puede guardar la ficha del artículo' });
+        const b = req.body || {};
+        const codigo = String(b.codigo || '').trim().slice(0, 40);
+        const entero = (v, min, max) => { const n = Number(v); return Number.isInteger(n) && n >= min && n <= max ? n : null; };
+        const uxb = entero(b.unid_caja, 1, 100000), cxp = entero(b.cajas_pallet === '' || b.cajas_pallet == null ? 0 : b.cajas_pallet, 0, 100000), slot = entero(b.slotting === '' || b.slotting == null ? 0 : b.slotting, 0, 100000);
+        if (!codigo) return res.status(400).json({ error: 'Falta el código del artículo' });
+        if (uxb === null) return res.status(400).json({ error: 'Las unidades por caja tienen que ser un número entero mayor a 0' });
+        if (cxp === null || slot === null) return res.status(400).json({ error: 'Cajas por pallet y slotting tienen que ser números enteros (0 si no se sabe)' });
+        await asegurarTablaRepo();
+        const desc = String(b.descripcion || '').trim().slice(0, 160) || codigo;
+        await db.query(`
+            INSERT INTO repo_base (codigo, descripcion, marca, cajas_pallet, unid_caja, slotting) VALUES ($1,$2,$3,$4,$5,$6)
+            ON CONFLICT (codigo) DO UPDATE SET cajas_pallet = EXCLUDED.cajas_pallet, unid_caja = EXCLUDED.unid_caja, slotting = EXCLUDED.slotting`,
+            [codigo, desc, String(b.marca || '').trim().slice(0, 60), cxp, uxb, slot]);
+        res.json({ ok: true });
+    } catch (err) { console.error('❌ [reposicion] guardar ficha:', err.message); res.status(500).json({ error: err.message }); }
 });
 
 // ---- Movimientos de reposición ya hechos en Gescom (Movimiento de Stock, motivo "Movimiento de Almacenamiento hacia Picking")

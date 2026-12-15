@@ -611,6 +611,7 @@
         <button onclick="exportar('repo','reposicion')">Descargar CSV</button>
       </div>
       <div class="sub" id="rpAviso" style="margin-bottom:8px"></div>
+      <div id="rpNuevos"></div>
       <div class="tabla" id="tRepo"></div>
     </div>
     <div class="card" style="margin-top:14px">
@@ -2707,6 +2708,28 @@ function renderRepo(){
   const urg = f.filter(r => r[3] === 'REPONER URGENTE').length;
   $('#rpAviso').innerHTML = 'Ventas del ' + fechaLabel(REPO.desde) + ' al ' + fechaLabel(REPO.hasta) + ' (' + REPO.dias_con_venta + ' días con venta) · Picking a ' + REPO.dias_picking + ' días · <b style="color:var(--mal)">' + urg + ' urgentes</b> · <b style="color:var(--aten)">' + (f.length - urg) + ' sugeridos</b> · solo se listan los que tienen stock en Almacenamiento';
   $('#tRepo').innerHTML = tabla('repo', h, f, { txtCols: [1, 3] });
+  renderRepoNuevos();
+}
+// Artículos que están en Gescom (con stock o ventas) pero no en la base de reposición: se completan acá y pasan a la grilla
+function renderRepoNuevos(){
+  const n = (REPO && REPO.nuevos) || [];
+  const box = $('#rpNuevos');
+  if (!n.length) { box.innerHTML = ''; return; }
+  box.innerHTML = '<div style="border:1px solid var(--aten);border-radius:8px;padding:10px;margin-bottom:12px"><b style="color:var(--aten)">' + n.length +
+    ' artículo(s) de Gescom que no estaban en la base de reposición</b><div class="sub" style="margin:4px 0 8px">Completá las unidades por caja (y si sabés, cajas por pallet y slotting) y tocá Guardar: desde ahí entran a la grilla de arriba.</div>' +
+    '<div class="tabla"><table><thead><tr><th>Código</th><th>Descripción</th><th>Venta diaria</th><th>Picking</th><th>Almac.</th><th>Externo</th><th>Unid. x caja</th><th>Cajas x pallet</th><th>Slotting</th><th></th></tr></thead><tbody>' +
+    n.map((r, i) => '<tr><td>' + esc(r.codigo) + '</td><td style="text-align:left">' + esc(r.descripcion) + '</td><td>' + r.vta + '</td><td>' + r.pick + '</td><td>' + r.alm + '</td><td>' + r.ext +
+      '</td><td><input type="number" min="1" id="rnU' + i + '" value="' + (r.uxb || '') + '" style="width:70px"></td><td><input type="number" min="0" id="rnC' + i + '" value="' + (r.cxp || '') + '" style="width:70px"></td><td><input type="number" min="0" id="rnS' + i + '" style="width:70px"></td>' +
+      '<td><button onclick="guardarRepoNuevo(' + i + ')">Guardar</button></td></tr>').join('') + '</tbody></table></div></div>';
+}
+async function guardarRepoNuevo(i){
+  const r = REPO.nuevos[i];
+  const u = parseInt($('#rnU' + i).value, 10);
+  if (!(u > 0)) { alert('Poné las unidades por caja (número mayor a 0).'); return; }
+  try {
+    await api('/api/administracion/reposicion/base', { method: 'POST', body: JSON.stringify({ codigo: r.codigo, descripcion: r.descripcion, unid_caja: u, cajas_pallet: $('#rnC' + i).value, slotting: $('#rnS' + i).value }) });
+    cargarRepo();
+  } catch(e) { if (e.message !== 'sin PIN') alert(e.message); }
 }
 function imprimirRepo(){
   if (!REPO) { alert('Primero calculá la reposición.'); return; }
