@@ -109,11 +109,12 @@
 
             <div class="jornada" id="jornadaCaja">
                 <div class="jornada-titulo"><span class="jornada-punto"></span><span id="jornadaTitulo">Jornada sin iniciar</span></div>
-                <div class="jornada-detalle" id="jornadaDetalle">Tocá "Iniciar jornada" cuando salgas con el camión. Se activa el GPS y los avisos de llegada.</div>
+                <div class="jornada-detalle" id="jornadaDetalle">Tocá "Iniciar jornada" cuando salgas con el camión y después enviá el check-list de abajo.</div>
                 <div class="jornada-fila" id="jornadaInicio">
                     <input type="text" id="jornadaDominio" placeholder="Patente" autocapitalize="characters" autocomplete="off" maxlength="12">
                     <button type="button" id="btnJornadaIniciar" onclick="jornadaIniciar()">▶ Iniciar jornada</button>
                 </div>
+                <div id="jornadaAviso" style="display:none;margin-top:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:600;line-height:1.35"></div>
                 <button type="button" class="btn-danger" id="btnJornadaFin" style="display:none;" onclick="jornadaFinalizar()">■ Finalizar jornada</button>
             </div>
 

@@ -84,6 +84,12 @@ app.post('/api/checklist', requireChofer, requireDb, async (req, res) => {
     const respuestas = (b.respuestas && typeof b.respuestas === 'object' && !Array.isArray(b.respuestas)) ? b.respuestas : {};
     if (JSON.stringify(respuestas).length > 8000) return res.status(400).json({ error: "Respuestas demasiado largas" });
     try {
+        // Si el chofer toca "Enviar" dos o tres veces seguidas (o se le cuelga la señal y reintenta), no se guarda repetido:
+        // un check-list igual del mismo chofer y patente en los últimos 3 minutos se toma como el mismo envío.
+        const rep = await db.query(
+            `SELECT id::int AS id FROM flota_checklist WHERE chofer = $1 AND dominio = $2 AND creado > now() - interval '3 minutes' ORDER BY id DESC LIMIT 1`,
+            [req.chofer, dominio]);
+        if (rep.rows.length) return res.status(200).json({ exito: true, id: rep.rows[0].id, repetido: true });
         const r = await db.query(
             `INSERT INTO flota_checklist (chofer, dominio, tipo_vehiculo, respuestas, observaciones)
              VALUES ($1, $2, $3, $4::jsonb, $5) RETURNING id::int AS id`,
@@ -95,6 +101,17 @@ app.post('/api/checklist', requireChofer, requireDb, async (req, res) => {
     } catch (err) {
         console.error("❌ Error al guardar check-list:", err.message);
         res.status(500).json({ error: 'No se pudo guardar el check-list' });
+    }
+});
+
+// ¿Este chofer ya envió el check-list hoy? (la app lo usa para recordárselo si falta)
+app.get('/api/checklist/hoy', requireChofer, requireDb, async (req, res) => {
+    try {
+        const r = await db.query(
+            `SELECT creado, dominio FROM flota_checklist WHERE chofer = $1 AND creado >= ${INICIO_DIA_AR} ORDER BY id DESC LIMIT 1`, [req.chofer]);
+        res.json(r.rows.length ? { hecho: true, hora: r.rows[0].creado, dominio: r.rows[0].dominio } : { hecho: false });
+    } catch (err) {
+        res.status(500).json({ error: 'No se pudo consultar el check-list' });
     }
 });
 

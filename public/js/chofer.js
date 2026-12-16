@@ -1538,6 +1538,8 @@ let choferActual = "";
 
     document.getElementById('checklistForm').addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (enviandoChecklist) return;
+        if (checklistHoy && !confirm('Ya enviaste el check-list de hoy a las ' + fmtHoraLocal(checklistHoy.hora) + '. ¿Querés enviar otro igual?')) return;
         const dominio = document.getElementById('dominio').value;
         const tipo_vehiculo = document.getElementById('tipo_vehiculo').value;
         const observaciones = document.getElementById('observaciones').value;
@@ -1547,6 +1549,9 @@ let choferActual = "";
             respuestas[item] = document.querySelector(`input[name="item_${index}"]:checked`).value;
         });
 
+        enviandoChecklist = true;
+        const btnEnv = document.getElementById('btnEnviar'), txtEnv = btnEnv.textContent;
+        btnEnv.disabled = true; btnEnv.textContent = 'Enviando…';
         try {
             const respuesta = await apiFetch('/api/checklist', {
                 method: 'POST',
@@ -1554,6 +1559,8 @@ let choferActual = "";
                 body: JSON.stringify({ chofer: choferActual, dominio, tipo_vehiculo, respuestas, observaciones })
             });
             if (respuesta.ok) {
+                checklistHoy = { hora: new Date().toISOString(), dominio: String(dominio).trim().toUpperCase() };
+                checklistPintarAviso();
                 if (jornada) {
                     mostrarToast("¡Check-list enviado!", 'ok');
                 } else {
@@ -1566,6 +1573,8 @@ let choferActual = "";
             }
         } catch (error) {
             mostrarToast("No se pudo conectar con el servidor.", 'error');
+        } finally {
+            enviandoChecklist = false; btnEnv.disabled = false; btnEnv.textContent = txtEnv;
         }
     });
 
@@ -2238,9 +2247,37 @@ let choferActual = "";
             jornadaReloj = setInterval(actualizar, 30000);
         } else {
             document.getElementById('jornadaTitulo').innerText = 'Jornada sin iniciar';
-            document.getElementById('jornadaDetalle').innerText = 'Tocá "Iniciar jornada" cuando salgas con el camión. Se activa el GPS y los avisos de llegada.';
+            document.getElementById('jornadaDetalle').innerText = 'Tocá "Iniciar jornada" cuando salgas con el camión y después enviá el check-list de abajo.';
+        }
+        checklistPintarAviso();
+    }
+
+    // ---------- Recordatorio del check-list: el check-list de cada día es obligatorio y se envía abajo, con el botón "Enviar" ----------
+    let checklistHoy = null;          // { hora, dominio } cuando ya lo envió hoy; null si falta
+    let enviandoChecklist = false;    // evita que un doble toque lo mande dos o tres veces
+    function checklistPintarAviso() {
+        const a = document.getElementById('jornadaAviso');
+        if (!a) return;
+        if (checklistHoy) {
+            a.style.display = 'block'; a.style.background = 'rgba(34,197,94,.14)'; a.style.color = '#4ade80';
+            a.textContent = '✔ Check-list de hoy enviado a las ' + fmtHoraLocal(checklistHoy.hora) + (checklistHoy.dominio ? ' · ' + checklistHoy.dominio : '') + '. No hace falta enviarlo de nuevo.';
+        } else {
+            a.style.display = 'block'; a.style.background = 'rgba(245,158,11,.16)'; a.style.color = '#fbbf24';
+            a.textContent = jornada ? '⚠ Falta enviar el check-list de hoy. Completalo abajo y tocá "Enviar check-list y activar GPS".'
+                                    : '⚠ Hoy todavía no enviaste el check-list. Es obligatorio: completalo abajo y tocá "Enviar".';
         }
     }
+    async function checklistTraer(avisar) {
+        try {
+            const res = await apiFetch('/api/checklist/hoy');
+            if (!res.ok) return;
+            const d = await res.json();
+            checklistHoy = d.hecho ? { hora: d.hora, dominio: d.dominio } : null;
+            checklistPintarAviso();
+            if (avisar && !checklistHoy) mostrarToast('📋 Recordá enviar el check-list de hoy (abajo, con el botón "Enviar").', 'error');
+        } catch (e) { /* sin conexión: no se muestra ningún aviso falso */ }
+    }
+    function irAlChecklist() { const f = document.getElementById('checklistForm'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 
     // Enciende el GPS y los avisos con la patente de la jornada
     function activarGpsJornada(dominio) {
@@ -2272,7 +2309,10 @@ let choferActual = "";
             if (campo && !campo.value) campo.value = dominio;
             jornadaPintar();
             activarGpsJornada(jornada.vehiculo);
-            if (!silencioso) mostrarToast('▶ Jornada iniciada. GPS y avisos de llegada activados.', 'ok');
+            if (!silencioso) {
+                if (checklistHoy) mostrarToast('▶ Jornada iniciada. GPS y avisos de llegada activados.', 'ok');
+                else { mostrarToast('▶ Jornada iniciada. Ahora completá y enviá el check-list de abajo.', 'ok'); setTimeout(irAlChecklist, 400); }
+            }
         } catch (e) {
             mostrarToast(e.message || 'No se pudo conectar con el servidor.', 'error');
         } finally { boton.disabled = false; }
@@ -2306,6 +2346,7 @@ let choferActual = "";
             jornada = d.jornada || null;
             jornadaPintar();
             if (jornada && !enviarAlServidor) activarGpsJornada(jornada.vehiculo);
+            checklistTraer(true);
         } catch (e) { /* sin conexión: queda "sin iniciar" y se puede reintentar */ }
     }
-    function jornadaReset() { jornada = null; clearInterval(jornadaReloj); jornadaPintar(); }
+    function jornadaReset() { checklistHoy = null; jornada = null; clearInterval(jornadaReloj); jornadaPintar(); }

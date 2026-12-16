@@ -138,3 +138,9 @@ Lista de faltantes: filtros por vendedor y día de visita (Lu a Vi), agrupada po
 - Planes: se cargan dentro de la reunión o en la pestaña "Planes de acción" (filtros abiertos/cerrados, responsable, mes). Al marcar "Cumplido" se pide el día en que se cumplió. Clasificación automática: cumplido a tiempo, cumplido fuera de plazo, no cumplido, vencido (abierto y pasada la fecha) y en plazo.
 - Resumen mensual (solo encargado): planes cuya fecha límite cae en el mes; % de cumplimiento = cumplidos / total, % a tiempo; por responsable y por indicador; asistencia por bodeguista; CSV de cada tabla.
 - Rutas (`/api/reunion/...`): `lista`, `detalle/:id`, `pendientes`, `bodeguistas`, `guardar`, `enviar/:id`, `cerrar/:id`, `reabrir/:id`, `firmar/:id`, `asistencia/:id`, `planes`, `plan`, `plan/:id/estado`, `resumen`, DELETE `/:id` (solo borradores) y `plan/:id`.
+
+## Check-list obligatorio y recordatorio (app del chofer)
+- "Iniciar jornada" se mantiene (enciende GPS y avisos). Debajo de la caja de jornada hay un aviso que dice si el check-list de hoy ya se envió (verde, con la hora) o si falta (amarillo). Al abrir la app sin check-list del día también sale un recordatorio una vez. Si ya lo envió, no se avisa.
+- Al iniciar la jornada sin check-list, la app lleva al chofer al formulario. El botón "Enviar check-list y activar GPS" sigue iniciando la jornada si todavía no estaba iniciada.
+- Contra los envíos repetidos: el botón se bloquea mientras envía, la app pregunta si ya lo mandó hoy, y el servidor ignora un check-list del mismo chofer y patente dentro de los 3 minutos del anterior (`/api/checklist`).
+- Ruta nueva `GET /api/checklist/hoy` (chofer): `{ hecho, hora, dominio }`.
