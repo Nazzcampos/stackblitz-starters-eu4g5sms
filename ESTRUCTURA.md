@@ -144,3 +144,9 @@ Lista de faltantes: filtros por vendedor y día de visita (Lu a Vi), agrupada po
 - Al iniciar la jornada sin check-list, la app lleva al chofer al formulario. El botón "Enviar check-list y activar GPS" sigue iniciando la jornada si todavía no estaba iniciada.
 - Contra los envíos repetidos: el botón se bloquea mientras envía, la app pregunta si ya lo mandó hoy, y el servidor ignora un check-list del mismo chofer y patente dentro de los 3 minutos del anterior (`/api/checklist`).
 - Ruta nueva `GET /api/checklist/hoy` (chofer): `{ hecho, hora, dominio }`.
+
+## Login rediseñado (mobile first)
+- Archivos del login: `index.html` (bloque `#vista-login`), `public/css/login.css` (estilos, se carga después de `chofer.css`), `public/js/login-ui.js` (solo interfaz: mostrar/ocultar clave, error en el campo, teclado abierto) y `public/img/login-camion.webp` (camión de fondo, 22 KB).
+- No cambió la autenticación: se mantienen los ids (`roles`, `rolChofer/rolSup/rolDep/rolAcomp`, `loginForm`, `formSup`, `formDep`, `selectChoferLogin`, `pinLogin`, `claveSup`, `selectDep`, `pinDep`, `btnLogin/btnSup/btnDep`, `apkLink`, `loginSubRol`), los valores `data-rol` y las rutas (`/api/login`, `/api/admin/login`, `/api/deposito/login`, `/descargar`, `/acompanante.html`). En `chofer.js` solo se agregó una llamada de interfaz (`loginMarcarError`) cuando el ingreso falla.
+- Celular: perfiles en cuadrícula 2×2 (54 px), campos de 56 px con candado y ojo, botón de 58 px, safe-area, `100dvh`, y el camión/ruta se ocultan con el teclado abierto. Tablet: tarjeta centrada. Escritorio (≥1000 px): panel decorativo lateral con camión y la misma tarjeta de acceso. Celular acostado: perfiles en una fila, sin camión.
+- Mientras se ve el login se oculta la barra superior y la barra inferior; los avisos salen arriba.

@@ -1,0 +1,238 @@
+/* =====================================================================
+   BeniQ · Login "Dark Premium Logistics" — MOBILE FIRST
+   Solo estilos de la pantalla #vista-login: no toca la lógica ni los identificadores.
+   Se carga después de chofer.css y pisa lo del login viejo.
+   Orden en pantalla (celular): logo y marca → bienvenida → perfiles 2×2 → campos → botón → descarga Android → camión.
+   ===================================================================== */
+:root {
+    --lg-bg: #060D1B;        /* fondo */
+    --lg-surface: #0B1830;   /* superficies */
+    --lg-card: #132542;      /* tarjetas */
+    --lg-blue: #1769FF;      /* azul principal */
+    --lg-blue-2: #258BFF;    /* azul secundario */
+    --lg-cyan: #19D5F5;
+    --lg-text: #F4F7FF;
+    --lg-muted: #91A4C4;
+    --lg-ok: #19D6A0;
+    --lg-err: #FF6B81;
+    --lg-field: #081326;
+    --lg-line: rgba(145, 164, 196, .20);
+}
+
+/* ---------- Pantalla completa: sin barra superior, sin estrellas, con el fondo nuevo ---------- */
+body:has(#vista-login.active) { background: var(--lg-bg); padding-bottom: 0; }
+body:has(#vista-login.active)::before {
+    background:
+        radial-gradient(ellipse 90% 45% at 50% -8%, rgba(23, 105, 255, .30), transparent 65%),
+        radial-gradient(ellipse 70% 40% at 100% 100%, rgba(25, 213, 245, .10), transparent 65%),
+        linear-gradient(180deg, #08142a, var(--lg-bg) 60%);
+}
+body:has(#vista-login.active)::after { display: none; }
+body:has(#vista-login.active) .topbar,
+body:has(#vista-login.active) .nav-island { display: none; }
+body:has(#vista-login.active) .container { max-width: none; margin: 0; padding: 0; }
+#vista-login.vista-seccion.active { display: block; animation: none; }
+
+/* ---------- Estructura ---------- */
+#vista-login .lg-wrap {
+    position: relative; isolation: isolate; overflow: hidden;
+    min-height: 100vh; min-height: 100dvh;
+    display: flex; flex-direction: column; align-items: center;
+    padding: calc(22px + env(safe-area-inset-top)) 18px calc(26px + env(safe-area-inset-bottom));
+    font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+}
+#vista-login .lg-card {
+    position: relative; z-index: 2; width: 100%; max-width: 440px;
+    margin: 0; padding: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+    text-align: center; overflow: visible;
+}
+
+/* ---------- Decoración: ruta GPS arriba, camión abajo (ambiente, nunca compite con el botón) ---------- */
+#vista-login .lg-deco { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+#vista-login .lg-mapa { position: absolute; left: 0; top: calc(8px + env(safe-area-inset-top)); width: 100%; height: 190px; opacity: .38; }
+#vista-login .lg-camion {
+    position: absolute; left: 50%; bottom: 0; width: min(100%, 560px); height: auto; transform: translateX(-50%);
+    opacity: .5;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 42%, #000 80%, transparent 100%), linear-gradient(to right, transparent 0, #000 14%, #000 86%, transparent 100%);
+            mask-image: linear-gradient(to bottom, transparent 0, #000 42%, #000 80%, transparent 100%), linear-gradient(to right, transparent 0, #000 14%, #000 86%, transparent 100%);
+    -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+#vista-login .lg-lema-d { display: none; }
+/* Con el teclado abierto no se necesita el camión: más lugar para el formulario */
+body.lg-teclado #vista-login .lg-camion, body.lg-teclado #vista-login .lg-mapa { display: none; }
+body.lg-teclado #vista-login .lg-intro, body.lg-teclado #vista-login .lg-lema { display: none; }
+
+/* ---------- Marca y bienvenida ---------- */
+#vista-login .lg-logo {
+    position: static; transform: none; animation: none; margin: 4px auto 8px;
+    width: 72px; height: 72px; border-radius: 22px; overflow: hidden;
+    box-shadow: 0 10px 28px rgba(23, 105, 255, .40), 0 0 0 1px rgba(255, 255, 255, .08);
+}
+#vista-login .lg-logo .logo-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#vista-login .lg-marca { margin: 0; font-size: 32px; line-height: 1.1; font-weight: 800; letter-spacing: .5px; color: var(--lg-text); animation: none; }
+#vista-login .lg-marca b { color: var(--lg-cyan) !important; }
+#vista-login .lg-eslogan { margin: 2px 0 0; font-size: 14px; color: var(--lg-muted); animation: none; }
+#vista-login .lg-bienvenida { margin: 18px 0 2px; font-size: 22px; line-height: 1.2; font-weight: 700; color: var(--lg-text); }
+#vista-login .lg-bienvenida b { color: var(--lg-cyan); }
+#vista-login .lg-intro { margin: 0 0 14px; font-size: 15px; color: var(--lg-muted); animation: none; }
+
+/* ---------- Selector de perfiles: 2 × 2, mínimo 52 px de alto táctil ---------- */
+#vista-login .lg-roles {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+    margin: 0 0 12px; padding: 0; background: none; border: 0; border-radius: 0; animation: none;
+}
+#vista-login .lg-roles button {
+    display: flex; align-items: center; justify-content: center; gap: 9px;
+    width: 100%; min-height: 54px; margin: 0; padding: 10px 8px;
+    font-family: inherit; font-weight: 600; font-size: 15px; line-height: 1.1; color: var(--lg-muted);
+    background: rgba(19, 37, 66, .72); border: 1px solid var(--lg-line); border-radius: 14px; box-shadow: none;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation; cursor: pointer;
+    transition: background .2s ease, color .2s ease, border-color .2s ease, transform .12s ease, box-shadow .2s ease;
+}
+#vista-login .lg-roles button svg { flex: none; width: 21px; height: 21px; }
+#vista-login .lg-roles button:hover { filter: none; transform: none; }
+#vista-login .lg-roles button:active { transform: scale(.97); }
+#vista-login .lg-roles button.on {
+    color: #fff; background: linear-gradient(135deg, var(--lg-blue-2), var(--lg-blue)); border-color: rgba(120, 180, 255, .55);
+    box-shadow: 0 8px 20px rgba(23, 105, 255, .35);
+}
+#vista-login #loginSubRol { margin: 0 0 4px; font-size: 14px; line-height: 1.35; color: var(--lg-muted); animation: none; }
+
+/* ---------- Formularios ---------- */
+#vista-login .lg-form { margin: 0; text-align: left; }
+#vista-login .lg-form > * { animation: none; }
+#vista-login .lg-form label { display: block; margin: 12px 0 6px; font-size: 13px; font-weight: 600; letter-spacing: .2px; color: var(--lg-muted); }
+
+/* Campo con icono (candado / usuario), mostrar-ocultar y foco/error */
+#vista-login .lg-campo {
+    position: relative; display: flex; align-items: center; gap: 0;
+    height: 56px; background: var(--lg-field); border: 1px solid var(--lg-line); border-radius: 14px;
+    transition: border-color .2s ease, box-shadow .2s ease;
+}
+#vista-login .lg-campo > svg.lg-ico { flex: none; width: 21px; height: 21px; margin-left: 16px; color: var(--lg-muted); pointer-events: none; }
+#vista-login .lg-campo input, #vista-login .lg-campo select {
+    flex: 1; min-width: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0 14px;
+    font-family: inherit; font-weight: 500; font-size: 16px; line-height: 1.2; color: var(--lg-text); text-align: left; letter-spacing: normal;
+    background: transparent; border: 0; border-radius: 14px; box-shadow: none; outline: none;
+}
+#vista-login .lg-campo input[type="password"]:not(:placeholder-shown) { letter-spacing: 3px; }
+#vista-login .lg-campo input::placeholder { color: #6f84a8; letter-spacing: normal; }
+#vista-login .lg-campo select { appearance: none; -webkit-appearance: none; background-image: none; padding-right: 40px; text-overflow: ellipsis; }
+#vista-login .lg-campo select:invalid { color: #6f84a8; }
+#vista-login .lg-campo select option { color: #F4F7FF; background: #0B1830; }
+#vista-login .lg-campo > svg.lg-chev { position: absolute; right: 14px; width: 20px; height: 20px; color: var(--lg-muted); pointer-events: none; }
+#vista-login .lg-campo:focus-within { border-color: var(--lg-blue-2); box-shadow: 0 0 0 3px rgba(37, 139, 255, .22); }
+#vista-login .lg-campo:focus-within > svg.lg-ico { color: var(--lg-blue-2); }
+#vista-login .lg-campo.error { border-color: var(--lg-err); box-shadow: 0 0 0 3px rgba(255, 107, 129, .18); animation: lgSacudir .35s ease; }
+#vista-login .lg-campo.error > svg.lg-ico { color: var(--lg-err); }
+#vista-login .lg-ojo {
+    flex: none; display: grid; place-items: center; width: 52px; height: 100%; margin: 0; padding: 0;
+    color: var(--lg-muted); background: none; border: 0; border-radius: 0 14px 14px 0; box-shadow: none; cursor: pointer;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+#vista-login .lg-ojo:hover { filter: none; transform: none; color: var(--lg-text); }
+#vista-login .lg-ojo svg { width: 21px; height: 21px; }
+#vista-login .lg-ojo .ico-ocultar { display: none; }
+#vista-login .lg-ojo[aria-pressed="true"] .ico-ver { display: none; }
+#vista-login .lg-ojo[aria-pressed="true"] .ico-ocultar { display: block; }
+@keyframes lgSacudir { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+
+/* ---------- Botón principal ---------- */
+#vista-login .lg-btn {
+    position: relative; display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%; height: 58px; margin: 18px 0 0; padding: 0 16px;
+    font-family: inherit; font-weight: 700; font-size: 16px; line-height: 1; letter-spacing: .6px; text-transform: uppercase; color: #fff;
+    background: var(--lg-blue); border: 0; border-radius: 14px; box-shadow: 0 10px 24px rgba(23, 105, 255, .38);
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation; cursor: pointer;
+    transition: transform .12s ease, filter .2s ease, box-shadow .2s ease, background .2s ease;
+}
+#vista-login .lg-btn svg { flex: none; width: 21px; height: 21px; }
+#vista-login .lg-btn:hover { filter: brightness(1.08); transform: none; }
+#vista-login .lg-btn:active { transform: scale(.985); box-shadow: 0 4px 12px rgba(23, 105, 255, .30); }
+#vista-login .lg-btn:disabled { opacity: .6; cursor: not-allowed; box-shadow: none; }
+#vista-login .lg-btn.cargando { pointer-events: none; }
+#vista-login .lg-btn.cargando > * { opacity: 0; }
+#vista-login .lg-btn.cargando::after {
+    content: ''; position: absolute; inset: 0; margin: auto; width: 22px; height: 22px; border-radius: 50%;
+    border: 3px solid rgba(255, 255, 255, .35); border-top-color: #fff; animation: giro .8s linear infinite;
+}
+#vista-login .lg-form .login-sub { margin: 12px 0 0; text-align: center; font-size: 14px; color: var(--lg-muted); animation: none; }
+
+/* ---------- Descarga Android ---------- */
+#vista-login .lg-apk { display: flex; align-items: center; gap: 12px; margin: 22px 0 0 !important; font-size: 14px !important; animation: none; }
+#vista-login .lg-apk::before, #vista-login .lg-apk::after { content: ''; flex: 1; height: 1px; background: var(--lg-line); }
+#vista-login .lg-apk a {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 6px;
+    color: var(--lg-text) !important; text-decoration: none !important; font-weight: 600; white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+}
+#vista-login .lg-apk a svg { width: 21px; height: 21px; flex: none; }
+#vista-login .lg-apk a .ico-android { color: #3DDC84; }
+#vista-login .lg-apk a .ico-ext { color: var(--lg-muted); width: 17px; height: 17px; }
+#vista-login .lg-lema { margin: 16px 0 0; font-size: 13px; font-weight: 600; letter-spacing: 3px; text-transform: uppercase; color: var(--lg-muted); animation: none; }
+
+/* Espacio para que el camión se vea debajo y no se pise con el texto */
+#vista-login .lg-card { padding-bottom: 96px; }
+
+/* ---------- Celulares bajos / angostos ---------- */
+@media (max-height: 740px) {
+    #vista-login .lg-logo { width: 60px; height: 60px; border-radius: 18px; }
+    #vista-login .lg-marca { font-size: 28px; }
+    #vista-login .lg-bienvenida { margin-top: 12px; font-size: 20px; }
+    #vista-login .lg-intro { margin-bottom: 10px; }
+}
+@media (max-width: 400px) {
+    #vista-login .lg-roles { gap: 8px; }
+    #vista-login .lg-roles button { font-size: 14px; gap: 6px; padding: 10px 4px; }
+    #vista-login .lg-roles button svg { width: 19px; height: 19px; }
+}
+@media (max-width: 340px) {
+    #vista-login .lg-roles button { font-size: 13px; gap: 5px; }
+    #vista-login .lg-roles button svg { width: 19px; height: 19px; }
+}
+
+/* ---------- Tablet ---------- */
+@media (min-width: 600px) {
+    #vista-login .lg-wrap { justify-content: center; padding-top: calc(40px + env(safe-area-inset-top)); }
+    #vista-login .lg-card {
+        padding: 30px 32px 32px; background: rgba(11, 24, 48, .72); border: 1px solid var(--lg-line); border-radius: 24px;
+        backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
+    }
+    #vista-login .lg-camion { width: min(100%, 640px); opacity: .55; }
+}
+
+/* ---------- Escritorio: panel decorativo a la izquierda y la misma tarjeta de acceso a la derecha ---------- */
+@media (min-width: 1000px) {
+    #vista-login .lg-wrap { flex-direction: row; justify-content: center; align-items: center; gap: 56px; padding: 40px 56px; }
+    #vista-login .lg-card { flex: none; width: 460px; max-width: 460px; }
+    #vista-login .lg-deco {
+        position: relative; inset: auto; flex: 1 1 auto; max-width: 720px; height: min(640px, 86vh); border-radius: 28px; overflow: hidden;
+        border: 1px solid var(--lg-line); background: linear-gradient(160deg, rgba(19, 37, 66, .55), rgba(6, 13, 27, .2));
+    }
+    #vista-login .lg-mapa { top: 8%; height: 40%; opacity: .8; }
+    #vista-login .lg-camion { width: 100%; max-width: none; opacity: .92; bottom: 6%;
+        -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 30%, #000 85%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 30%, #000 85%, transparent 100%); -webkit-mask-composite: source-over; mask-composite: add; }
+    #vista-login .lg-lema-d { display: block; position: absolute; left: 0; right: 0; bottom: 28px; margin: 0; text-align: center; font-size: 14px; font-weight: 600; letter-spacing: 4px; text-transform: uppercase; color: var(--lg-muted); }
+    #vista-login .lg-lema { display: none; }
+    #vista-login .lg-card { padding-bottom: 32px; }
+}
+
+/* ---------- Pantallas apaisadas (celular acostado): se usa el ancho, sin camión ---------- */
+@media (orientation: landscape) and (max-height: 520px) {
+    #vista-login .lg-camion, #vista-login .lg-mapa { display: none; }
+    #vista-login .lg-card { max-width: 560px; padding-bottom: 24px; }
+    #vista-login .lg-roles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    #vista-login .lg-roles button { flex-direction: column; gap: 4px; min-height: 56px; font-size: 13px; }
+    #vista-login .lg-intro, #vista-login .lg-lema, #vista-login .lg-eslogan { display: none; }
+    #vista-login .lg-logo { width: 48px; height: 48px; border-radius: 14px; }
+    #vista-login .lg-marca { font-size: 24px; }
+    #vista-login .lg-bienvenida { margin-top: 6px; font-size: 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #vista-login .lg-campo.error { animation: none; }
+    #vista-login .lg-roles button, #vista-login .lg-btn { transition: none; }
+}
+
+/* ---------- Avisos (toasts) en el login: arriba, para no tapar el botón ni los campos ---------- */
+body:has(#vista-login.active) .toast-wrap { bottom: auto; top: calc(14px + env(safe-area-inset-top)); }

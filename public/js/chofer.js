@@ -1,4 +1,4 @@
-let choferActual = "";
+    let choferActual = "";
     let clientesPorId = {};
 
     // ---------- Sesión: el token se guarda en el dispositivo y viaja en cada pedido ----------
@@ -225,7 +225,7 @@ let choferActual = "";
             try {
                 const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
                 const datos = await res.json().catch(() => ({}));
-                if (!res.ok) { mostrarToast(datos.error || 'No se pudo iniciar sesión.', 'error'); return null; }
+                if (!res.ok) { mostrarToast(datos.error || 'No se pudo iniciar sesión.', 'error'); if (window.loginMarcarError) loginMarcarError(boton); return null; }
                 return datos;
             } catch (e) { mostrarToast('No se pudo conectar con el servidor.', 'error'); return null; }
             finally { boton.disabled = false; boton.classList.remove('cargando'); }
@@ -275,6 +275,7 @@ let choferActual = "";
             campoPin.value = '';
             if (!res.ok) {
                 mostrarToast(datos.error || "No se pudo iniciar sesión.", 'error');
+                if (window.loginMarcarError) loginMarcarError(boton);
                 return;
             }
             guardarTokenSesion(datos.token);
@@ -2350,3 +2351,4 @@ let choferActual = "";
         } catch (e) { /* sin conexión: queda "sin iniciar" y se puede reintentar */ }
     }
     function jornadaReset() { checklistHoy = null; jornada = null; clearInterval(jornadaReloj); jornadaPintar(); }
+
