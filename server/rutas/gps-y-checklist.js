@@ -6,6 +6,10 @@ const { notificar } = require('../avisos.js');
 const { calcularDistancia } = require('../gescom.js');
 
 // --- GPS: cada punto se guarda en Supabase; el odómetro se reinicia cada día (hora de Argentina) ---
+// Filtro de saltos: un "pico" de GPS (posición falsa a muchos km) no se guarda ni suma km. Si 3 posiciones seguidas
+// coinciden entre sí, se toman como reales (el camión realmente estaba ahí) y se reanclan.
+const VEL_MAX_KMH = 160;
+const rechazosGps = new Map(); // vehículo -> { n, lat, lon }
 app.post('/api/ubicacion', requireChofer, requireDb, async (req, res) => {
     const chofer = req.chofer; // siempre el chofer de la sesión, no el que diga el cuerpo del mensaje
     const latitud = Number((req.body || {}).latitud);
@@ -14,9 +18,14 @@ app.post('/api/ubicacion', requireChofer, requireDb, async (req, res) => {
         return res.status(400).json({ error: "Faltan datos obligatorios" });
     }
     const vehiculo = String((req.body || {}).vehiculo || 'Sin asignar').trim().slice(0, 30) || 'Sin asignar';
+    // Hora real de la medición: la app guarda las posiciones sin señal y las manda al recuperar internet
+    let tMed = Number((req.body || {}).t);
+    const ahoraMs = Date.now();
+    if (!Number.isFinite(tMed) || tMed > ahoraMs + 60000 || tMed < ahoraMs - 12 * 3600 * 1000) tMed = ahoraMs;
+    const creadoIso = new Date(tMed).toISOString();
     try {
         const previo = await db.query(
-            `SELECT latitud, longitud, distancia_total_km::float8 AS km
+            `SELECT latitud, longitud, creado, distancia_total_km::float8 AS km
              FROM flota_posicion
              WHERE vehiculo = $1 AND creado >= ${INICIO_DIA_AR}
              ORDER BY id DESC LIMIT 1`, [vehiculo]);
@@ -24,14 +33,30 @@ app.post('/api/ubicacion', requireChofer, requireDb, async (req, res) => {
         if (previo.rows[0]) {
             km = previo.rows[0].km;
             const tramo = calcularDistancia(previo.rows[0].latitud, previo.rows[0].longitud, latitud, longitud);
+            const dtH = Math.max((tMed - new Date(previo.rows[0].creado).getTime()) / 3600000, 1 / 3600);
+            if (tramo > 0.3 && tramo / dtH > VEL_MAX_KMH) {
+                const rj = rechazosGps.get(vehiculo);
+                const cerca = rj && calcularDistancia(rj.lat, rj.lon, latitud, longitud) < 0.5;
+                if (!(cerca && rj.n >= 2)) {
+                    rechazosGps.set(vehiculo, { n: cerca ? rj.n + 1 : 1, lat: latitud, lon: longitud });
+                    return res.status(202).json({ exito: true, ignorada: true, distanciaTotalKm: Number(km.toFixed(2)) });
+                }
+                rechazosGps.delete(vehiculo);
+                km = Number(km.toFixed(3));
+                await db.query(
+                    `INSERT INTO flota_posicion (chofer, vehiculo, latitud, longitud, distancia_total_km, creado) VALUES ($1, $2, $3, $4, $5, $6::timestamptz)`,
+                    [chofer, vehiculo, latitud, longitud, km, creadoIso]);
+                return res.status(201).json({ exito: true, reanclada: true, distanciaTotalKm: Number(km.toFixed(2)) });
+            }
+            rechazosGps.delete(vehiculo);
             // Con el vehículo quieto el GPS "baila" unos metros: un tramo menor al error informado (o a 20 m) no se suma
             const errorKm = Math.min(Math.max(Number((req.body || {}).precision) || 0, 0), 150) / 1000;
             if (tramo < 10 && tramo >= Math.max(0.02, errorKm)) km += tramo;
         }
         km = Number(km.toFixed(3));
         await db.query(
-            `INSERT INTO flota_posicion (chofer, vehiculo, latitud, longitud, distancia_total_km) VALUES ($1, $2, $3, $4, $5)`,
-            [chofer, vehiculo, latitud, longitud, km]);
+            `INSERT INTO flota_posicion (chofer, vehiculo, latitud, longitud, distancia_total_km, creado) VALUES ($1, $2, $3, $4, $5, $6::timestamptz)`,
+            [chofer, vehiculo, latitud, longitud, km, creadoIso]);
         await db.query(
             `INSERT INTO flota_odometro_dia (fecha, vehiculo, chofer, km)
              VALUES ((now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date, $1, $2, $3)

@@ -1,4 +1,4 @@
-    let choferActual = "";
+let choferActual = "";
     let clientesPorId = {};
 
     // ---------- Sesión: el token se guarda en el dispositivo y viaja en cada pedido ----------
@@ -1188,27 +1188,57 @@
         el.textContent = ok ? ('Envío al servidor: ✔ ' + hora) : ('Envío al servidor: ✖ ' + hora + (detalle ? ' · ' + detalle : ''));
     }
 
-    // Al estar en segundo plano, Android frena los pedidos de la página; el envío nativo no se frena
-    function enviarUbicacionServidor(lat, lon) {
-        const cuerpo = { chofer_id: choferActual, vehiculo: vehiculoActual, latitud: lat, longitud: lon, precision: ultimaPosicion ? ultimaPosicion.precision : 0 };
-        const viaWeb = () => apiFetch('/api/ubicacion', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo)
-        }).then(r => marcarEnvio(r.ok, r.ok ? '' : 'error ' + r.status)).catch(() => marcarEnvio(false, 'sin conexión'));
+    // Cola de posiciones: si no hay internet (o falla el envío) la posición queda guardada en el celular con su hora
+    // real y se manda apenas vuelve la conexión, en orden. Así el recorrido no queda con huecos por falta de datos.
+    const COLA_GPS_KEY = 'flota_cola_gps', COLA_GPS_MAX = 900;
+    let colaGps = [], enviandoCola = false;
+    try { colaGps = JSON.parse(localStorage.getItem(COLA_GPS_KEY) || '[]') || []; } catch (e) { colaGps = []; }
+    function guardarColaGps() { try { localStorage.setItem(COLA_GPS_KEY, JSON.stringify(colaGps)); } catch (e) {} }
+
+    // Devuelve 'ok' (guardada o descartable) o 'reintentar'
+    async function enviarUnaPosicion(pt) {
+        const cuerpo = { chofer_id: pt.c, vehiculo: pt.v, latitud: pt.lat, longitud: pt.lon, precision: pt.p, t: pt.t };
         const http = pluginNativo('CapacitorHttp');
-        if (http && typeof http.request === 'function') {
-            http.request({
-                url: location.origin + '/api/ubicacion', method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (leerTokenGuardado() || '') },
-                data: cuerpo
-            }).then(r => {
-                if (r && r.status === 401) { sesionVencida(); return; }
-                if (r && r.status >= 200 && r.status < 300) marcarEnvio(true);
-                else viaWeb();
-            }).catch(viaWeb);
-        } else {
-            viaWeb();
+        try {
+            let status;
+            if (http && typeof http.request === 'function') {
+                const r = await http.request({
+                    url: location.origin + '/api/ubicacion', method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (leerTokenGuardado() || '') },
+                    data: cuerpo
+                });
+                status = r && r.status;
+            } else {
+                const r = await apiFetch('/api/ubicacion', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
+                status = r.status;
+            }
+            if (status === 401) { sesionVencida(); return 'reintentar'; }
+            if (status >= 200 && status < 300) { marcarEnvio(true); return 'ok'; }
+            if (status >= 400 && status < 500) return 'ok';   // dato inválido: no vale la pena reintentar
+            marcarEnvio(false, 'error ' + status); return 'reintentar';
+        } catch (e) {
+            marcarEnvio(false, 'sin conexión'); return 'reintentar';
         }
     }
+    async function vaciarColaGps() {
+        if (enviandoCola) return;
+        enviandoCola = true;
+        try {
+            while (colaGps.length) {
+                const res = await enviarUnaPosicion(colaGps[0]);
+                if (res !== 'ok') break;
+                colaGps.shift(); guardarColaGps();
+            }
+        } finally { enviandoCola = false; }
+    }
+    function enviarUbicacionServidor(lat, lon) {
+        colaGps.push({ c: choferActual, v: vehiculoActual, lat, lon, p: ultimaPosicion ? ultimaPosicion.precision : 0, t: Date.now() });
+        if (colaGps.length > COLA_GPS_MAX) colaGps.splice(0, colaGps.length - COLA_GPS_MAX);
+        guardarColaGps();
+        vaciarColaGps();
+    }
+    setInterval(() => { if (colaGps.length) vaciarColaGps(); }, 20000);
+    window.addEventListener('online', () => vaciarColaGps());
 
     // Si el vehículo está quieto el GPS no informa posiciones nuevas: se reenvía la última cada 30 s
     // para que el panel de administración lo vea igual (y se envía al instante al enviar el check-list).
@@ -2351,4 +2381,3 @@
         } catch (e) { /* sin conexión: queda "sin iniciar" y se puede reintentar */ }
     }
     function jornadaReset() { checklistHoy = null; jornada = null; clearInterval(jornadaReloj); jornadaPintar(); }
-
