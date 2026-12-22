@@ -705,6 +705,19 @@ app.get('/api/seguimiento-clientes/stock', controlSupervisor, async (req, res) =
 });
 
 
+// Stock para el VENDEDOR: solo ve las existencias de Picking, Almacenamiento y Externo (nada de Vencidos, Roturas, Faltantes, etc.)
+const DEP_VENDEDOR = /(picking|almacenamiento|externo)/i;
+app.get('/api/vendedor/stock', controlVendedor, async (req, res) => {
+    try {
+        const datos = await obtenerStock(req.query.refresh === '1');
+        res.json({ ...datos, filas: datos.filas.filter(f => DEP_VENDEDOR.test(String(f.deposito || ''))) });
+    } catch (err) {
+        console.error('❌ [clientes] Error en stock del vendedor:', err.message);
+        res.status(500).json({ error: 'No se pudo leer el stock' });
+    }
+});
+
+
 // =====================================================================
 //  ACCESO: la página pregunta qué perfil sos y este pedido valida el código
 // =====================================================================

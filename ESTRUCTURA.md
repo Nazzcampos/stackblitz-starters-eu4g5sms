@@ -158,3 +158,7 @@ Lista de faltantes: filtros por vendedor y día de visita (Lu a Vi), agrupada po
 
 ## Errores de armado: filtro por día (gestion.html)
 - En la tarjeta "ERRORES DE ARMADO" hay un selector **Día** (solo lista los días con errores, con cantidad de líneas y cuántas se quitaron), flechas ◀ ▶ para saltar al día anterior/siguiente con errores y "Ver todos los días". Respeta el período elegido arriba (día/semana/mes) y el filtro de bodeguista. La selección se mantiene al tocar Quitar/Devolver. El Excel descarga solo lo filtrado. Solo front: no cambió el servidor.
+
+## Stock para vendedores (pestaña "Stock" en /gestion)
+- `server/rutas/clientes.js`: nueva ruta `GET /api/vendedor/stock` (`controlVendedor`). Usa el mismo stock que el supervisor pero devuelve solo los depósitos Picking, Almacenamiento y Externo (`DEP_VENDEDOR`); el resto (vencidos, roturas, faltantes…) nunca sale del servidor. La ruta del supervisor no cambió.
+- `gestion.html`: la pestaña Stock ahora es `data-roles="sup vend"`. Para el vendedor: filtro **Depósito** (Todos con detalle / Picking / Almacenamiento / Externo); en "Todos" se agregan las columnas Picking, Almacenamiento y Externo (en unidades) para ver de un vistazo dónde hay mercadería; se ocultan los chips de depósitos y el diagnóstico de soporte. Buscador, filtros por rubro/marca, "Solo con stock" y Excel funcionan igual. `actualizar()` refresca el stock del vendedor.

@@ -254,6 +254,9 @@
   #claveModal{position:fixed;inset:0;background:rgba(4,8,16,.88);display:none;align-items:center;justify-content:center;z-index:11;backdrop-filter:blur(4px)}
   #claveModal .box{background:var(--panel);border:1px solid var(--borde);border-radius:20px;padding:26px;width:340px;text-align:center}
   #claveModal .err{color:var(--mal);font-size:13px;min-height:18px;margin-top:8px}
+/* Stock del vendedor en el celular: el artículo se parte en dos renglones para que los tres depósitos se vean sin deslizar */
+#tStock.compacto td:first-child{white-space:normal;max-width:170px;line-height:1.25}
+#tStock.compacto th,#tStock.compacto td{padding-left:8px;padding-right:8px}
 </style>
 </head>
 <body>
@@ -268,7 +271,7 @@
   <nav class="tabs">
       <button class="tab on" data-roles="sup" data-vista="vClientes" title="Clientes y altas"><svg class="i" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><span>Clientes y altas</span></button>
       <button class="tab" data-roles="sup" data-vista="vMarcas" title="Cobertura de marcas"><svg class="i" viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><circle cx="7" cy="7" r="1.2"/></svg><span>Cobertura de marcas</span></button>
-      <button class="tab" data-roles="sup" data-vista="vStock" title="Stock"><svg class="i" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg><span>Stock</span></button>
+      <button class="tab" data-roles="sup vend" data-vista="vStock" title="Stock"><svg class="i" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg><span>Stock</span></button>
       <button class="tab" data-roles="sup" data-vista="vCombos" title="Combos Pehuamar"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Combos Pehuamar</span></button>
       <button class="tab" data-roles="sup" data-vista="vCCC" title="CCC"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg><span>CCC</span></button>
       <button class="tab" data-roles="sup" data-vista="vRuteo" title="Ruteo vendedores"><svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8"/></svg><span>Ruteo vendedores</span></button>
@@ -434,15 +437,18 @@
       <label>Buscar artículo
         <input type="search" id="sBuscar" placeholder="Nombre o código" autocomplete="off">
       </label>
+      <label id="sLblDepVend" style="display:none">Depósito
+        <select id="sDepVend" onchange="renderStock()"><option value="">Todos (con detalle)</option><option value="Picking">Picking</option><option value="Almacenamiento">Almacenamiento</option><option value="Externo">Externo</option></select>
+      </label>
       <span id="sFiltros" style="display:contents"></span>
       <label class="chk"><input type="checkbox" id="sSoloStock" checked> Solo con stock disponible</label>
       <button class="sec" onclick="cargarStock(true)">Actualizar stock</button>
-      <div style="flex-basis:100%;font-size:12px;color:var(--gris)">Depósitos que se suman (tocá para sumar o quitar; por defecto Picking y Almacenamiento):
+      <div id="sDepsBox" style="flex-basis:100%;font-size:12px;color:var(--gris)">Depósitos que se suman (tocá para sumar o quitar; por defecto Picking y Almacenamiento):
         <div class="chips" id="sDeps"></div>
       </div>
     </div>
     <div class="nota" id="sNota"></div>
-    <details style="margin:-6px 0 14px;font-size:12px;color:var(--gris)"><summary onclick="verDiagnosticoStock()" style="cursor:pointer">Ver columnas de Gescom (para soporte)</summary><pre id="sDiag" style="white-space:pre-wrap;max-height:300px;overflow:auto;background:var(--fondo);border:1px solid var(--borde);border-radius:8px;padding:10px"></pre></details>
+    <details id="sDiagBox" style="margin:-6px 0 14px;font-size:12px;color:var(--gris)"><summary onclick="verDiagnosticoStock()" style="cursor:pointer">Ver columnas de Gescom (para soporte)</summary><pre id="sDiag" style="white-space:pre-wrap;max-height:300px;overflow:auto;background:var(--fondo);border:1px solid var(--borde);border-radius:8px;padding:10px"></pre></details>
 
     <div class="kpis">
       <div class="kpi"><div class="v" id="sKArt">–</div><div class="l">Artículos (con los filtros)</div></div>
@@ -1302,7 +1308,7 @@ function actualizar(){
   if (vistaActual === 'vTel') { cargarTel(); return; }
   if (vistaActual === 'vTelSup') { cargarTelSup(); return; }
   if (esAdmin()) { const m = { vAdm: cargarAdm, vCarteles: cargarCarteles, vCajas: cargarCajas, vRepo: cargarRepo, vArticulos: artBuscar, vUsuarios: cargarUsuarios, vFrec: cargarFrec, vEvo: cargarEvo, vReunion: ruRecargar }[vistaActual]; if (m) { m(); return; } }
-  if (getRol() === 'vend') { if (vistaActual === 'vFrec') cargarFrec(); else cargarRutaVend(RV && RV.dia, RV && RV.ruta); return; }
+  if (getRol() === 'vend') { if (vistaActual === 'vFrec') cargarFrec(); else if (vistaActual === 'vStock') cargarStock(true); else cargarRutaVend(RV && RV.dia, RV && RV.ruta); return; }
   if (getRol() === 'enc' || getRol() === 'bod') { if (vistaActual === 'vArticulos') artBuscar(); else if (vistaActual === 'vEvo') cargarEvo(); else if (vistaActual === 'vReunion') ruRecargar(); else cargarDeposito(true); return; }
   if (getRol() === 'adm') { if (vistaActual === 'vCarteles') cargarCarteles(); else if (vistaActual === 'vCajas') cargarCajas(); else if (vistaActual === 'vRepo') cargarRepo(); else if (vistaActual === 'vFrec') cargarFrec(); else cargarAdm(); return; }
   cargar(true);
@@ -1751,15 +1757,25 @@ function exportar(key, nombre){
 let STOCK = null;
 const DEP_VENTA = /^(picking|almacenamiento)$/i; // depósitos donde hay mercadería para vender (Vencidos, Roturas, Faltantes y Externo quedan afuera salvo que se sumen)
 
+// El vendedor solo ve Picking, Almacenamiento y Externo (el servidor ya filtra; acá se agrupan para el filtro)
+const esVendStock = () => getRol() === 'vend';
+const grupoDepVend = d => { const m = /(picking|almacenamiento|externo)/i.exec(d || ''); return m ? m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase() : ''; };
+
 async function cargarStock(refresh){
   if (!getPin()) { mostrarLogin(); return; }
+  const vend = esVendStock();
+  $('#sLblDepVend').style.display = vend ? '' : 'none';
+  $('#sDepsBox').style.display = vend ? 'none' : '';
+  $('#sDiagBox').style.display = vend ? 'none' : '';
   $('#sNota').textContent = 'Cargando stock…';
   try {
-    STOCK = await api('/api/seguimiento-clientes/stock' + (refresh ? '?refresh=1' : ''));
+    STOCK = await api((vend ? '/api/vendedor/stock' : '/api/seguimiento-clientes/stock') + (refresh ? '?refresh=1' : ''));
     const d = new Date(STOCK.actualizado);
-    $('#sNota').textContent = 'Stock tomado de Gescom el ' + d.toLocaleString('es-AR', { dateStyle:'short', timeStyle:'short' }) +
+    $('#sNota').textContent = vend
+      ? 'Stock actualizado el ' + d.toLocaleString('es-AR', { dateStyle:'short', timeStyle:'short' }) + ' · es lo disponible para la venta en Picking, Almacenamiento y Externo · se actualiza con "Actualizar stock"'
+      : 'Stock tomado de Gescom el ' + d.toLocaleString('es-AR', { dateStyle:'short', timeStyle:'short' }) +
       ' · es la "Cantidad disponible" de Gescom, sumando los depósitos que estén marcados · se actualiza con "Actualizar stock"';
-    armarChipsDepositos();
+    if (!vend) armarChipsDepositos();
     armarFiltrosStock();
     renderStock();
   } catch(e) {
@@ -1776,6 +1792,7 @@ async function verDiagnosticoStock(){
 function depositosStock(){ return [...new Set(STOCK.filas.map(f => f.deposito))].sort((a, b) => a.localeCompare(b)); }
 function depositosElegidos(){
   const todos = depositosStock();
+  if (esVendStock()) { const g = $('#sDepVend').value; return todos.filter(d => grupoDepVend(d) && (!g || grupoDepVend(d) === g)); }
   let sel = leerLocal('clientesStockDeps', null);
   if (!Array.isArray(sel)) { sel = todos.filter(d => DEP_VENTA.test(d)); if (!sel.length) sel = todos; }
   return todos.filter(d => sel.includes(d));
@@ -1833,21 +1850,26 @@ function renderStock(){
   const solo = $('#sSoloStock').checked;
 
   // Un renglón por artículo, sumando los depósitos elegidos
+  const vend = esVendStock(), detalle = vend && !$('#sDepVend').value, GRUPOS_V = ['Picking', 'Almacenamiento', 'Externo'];
   const arts = new Map();
   STOCK.filas.forEach(f => {
     if (!deps.includes(f.deposito)) return;
     const k = f.codigo + '|' + f.descripcion;
     let a = arts.get(k);
-    if (!a) { a = { f, ag: {} }; arts.set(k, a); }
+    if (!a) { a = { f, ag: {}, pd: {} }; arts.set(k, a); }
     STOCK.cantidades.forEach(c => { a.ag[c.clave] = (a.ag[c.clave] || 0) + f[c.clave]; });
+    if (vend) { const g = grupoDepVend(f.deposito), o = a.pd[g] = a.pd[g] || {}; STOCK.cantidades.forEach(c => { o[c.clave] = (o[c.clave] || 0) + f[c.clave]; }); }
     if (!a.f.unidad && f.unidad) a.f = { ...a.f, unidad: f.unidad };
   });
-  let lista = [...arts.values()].map(({ f, ag }) => {
+  // Valor a mostrar de un depósito: total en unidades si se puede, si no el disponible que haya
+  const valorDep = (ag, fac) => { if (!ag) return 0; const b = hayB ? dispDe(por, 'bultos', ag) : null, u = hayU ? dispDe(por, 'unidades', ag) : null, x = hayUnica ? dispDe(por, 'unica', ag) : null;
+    return (hayB && hayU && fac) ? b * fac + u : (x != null && !hayB && !hayU ? x : (b != null ? b : (u || 0))); };
+  let lista = [...arts.values()].map(({ f, ag, pd }) => {
     const b = hayB ? dispDe(por, 'bultos', ag) : null, u = hayU ? dispDe(por, 'unidades', ag) : null, x = hayUnica ? dispDe(por, 'unica', ag) : null;
     const fac = factorDe(f.unidad);
     const total = (hayB && hayU && fac) ? b * fac + u : (hayUnica && !hayB && !hayU ? x : null);
     const hay = (b || 0) > 0 || (u || 0) > 0 || (x || 0) > 0;
-    return { f, b, u, x, total, hay };
+    return { f, b, u, x, total, hay, pd, fac };
   }).filter(a =>
     filtros.every(([k, v]) => a.f[k] === v) &&
     (!q || norm(a.f.codigo + ' ' + a.f.descripcion).includes(q)));
@@ -1866,7 +1888,8 @@ function renderStock(){
   if (hayU) headers.push('Disp. unidades');
   if (hayUnica) headers.push('Disponible');
   if (hayB && hayU) headers.push('Total en unidades');
-  const txt = headers.map((_, i) => i < 3 + STOCK.clasif.length ? i : -1).filter(i => i >= 0);
+  if (detalle) GRUPOS_V.forEach(g => headers.push(g + (hayB && hayU ? ' (unid.)' : '')));
+  let txt = headers.map((_, i) => i < 3 + STOCK.clasif.length ? i : -1).filter(i => i >= 0);
   const r2 = n => Math.round(n * 100) / 100;
   const filas = lista.map(a => {
     const fila = [a.f.codigo, a.f.descripcion, ...STOCK.clasif.map(c => a.f[c.clave]), a.f.unidad];
@@ -1874,8 +1897,33 @@ function renderStock(){
     if (hayU) fila.push(r2(a.u));
     if (hayUnica) fila.push(r2(a.x));
     if (hayB && hayU) fila.push(a.total != null ? r2(a.total) : '');
+    if (detalle) GRUPOS_V.forEach(g => fila.push(r2(valorDep(a.pd[g], a.fac))));
     return fila;
   });
+  // Vendedor con detalle: Picking / Almacenamiento / Externo van pegados al artículo (en el celular lo importante se ve sin deslizar)
+  if (detalle) {
+    headers.splice(2, 0, ...headers.splice(headers.length - 3, 3));
+    filas.forEach(fl => fl.splice(2, 0, ...fl.splice(fl.length - 3, 3)));
+    txt = [0, 1, ...STOCK.clasif.map((_, i) => 5 + i), 5 + STOCK.clasif.length];
+    // En el celular (pantalla angosta) se deja solo lo que se necesita para vender: artículo y los tres depósitos
+    if (window.innerWidth <= 700) {
+      const corto = h => h.replace(' (unid.)', '').replace('Almacenamiento', 'Almac.');
+      const fc = filas.map(fl => [fl[0] + ' · ' + fl[1], fl[2], fl[3], fl[4]]);
+      filas.length = 0; fc.forEach(x => filas.push(x));
+      headers.splice(0, headers.length, 'Artículo', corto(GRUPOS_V[0]), corto(GRUPOS_V[1]), corto(GRUPOS_V[2]));
+      txt = [0];
+    }
+  }
+  // Con un solo depósito elegido, en el celular también se muestra reducido: artículo, bultos, sueltas y total
+  const compacto = !!(vend && window.innerWidth <= 700);
+  if (vend && !detalle && compacto && hayB && hayU) {
+    const iB = 3 + STOCK.clasif.length;
+    const fc = filas.map(fl => [fl[0] + ' · ' + fl[1], fl[iB], fl[iB + 1], fl[iB + 2]]);
+    filas.length = 0; fc.forEach(x => filas.push(x));
+    headers.splice(0, headers.length, 'Artículo', 'Bultos', 'Sueltas', 'Total unid.');
+    txt = [0];
+  }
+  $('#tStock').classList.toggle('compacto', compacto);
   const limite = 600;
   let html = tabla('stock', headers, filas.slice(0, limite), { txtCols: txt, exportFilas: filas });
   if (filas.length > limite) html += `<div class="vacio">Se muestran los primeros ${limite} de ${filas.length}. Filtrá por rubro o buscá por nombre para verlos todos; el Excel baja la lista completa.</div>`;
