@@ -155,3 +155,6 @@ Lista de faltantes: filtros por vendedor y día de visita (Lu a Vi), agrupada po
 - `public/js/chofer.js`: cada posición se guarda en el celular (`flota_cola_gps`, máx. 900) con su hora real y se envía en orden; si no hay internet se reintenta cada 20 s y al volver la conexión. Se manda `t` (ms) en `/api/ubicacion`.
 - `server/rutas/gps-y-checklist.js`: `POST /api/ubicacion` usa `t` como hora de la medición (hasta 12 h atrás) y descarta saltos de más de 160 km/h (responde 202 `ignorada`; no suma km). Si 3 posiciones seguidas coinciden se aceptan y reanclan.
 - `public/js/supervisor.js`: `limpiarPuntos()` saca saltos falsos (>45 m/s) al leer; los tramos sin señal (>3 min, o >90 s y >1,2 km) se dibujan punteados en amarillo con tooltip; se ignora el temblor <15 m; el resumen del camión muestra "N cortes de señal (X min)".
+
+## Errores de armado: filtro por día (gestion.html)
+- En la tarjeta "ERRORES DE ARMADO" hay un selector **Día** (solo lista los días con errores, con cantidad de líneas y cuántas se quitaron), flechas ◀ ▶ para saltar al día anterior/siguiente con errores y "Ver todos los días". Respeta el período elegido arriba (día/semana/mes) y el filtro de bodeguista. La selección se mantiene al tocar Quitar/Devolver. El Excel descarga solo lo filtrado. Solo front: no cambió el servidor.

@@ -568,6 +568,12 @@
       <div class="filtros bodsolo" style="margin:8px 0">
         <label>Bodeguista <select id="dErrBod" onchange="renderDeposito()"></select></label>
       </div>
+      <div class="filtros" style="margin:8px 0;align-items:flex-end">
+        <button class="sec" onclick="errDiaMover(-1)" title="Día anterior con errores">◀</button>
+        <label>Día <select id="dErrDia" onchange="renderDeposito()"></select></label>
+        <button class="sec" onclick="errDiaMover(1)" title="Día siguiente con errores">▶</button>
+        <button class="sec" onclick="errDiaMover(0)">Ver todos los días</button>
+      </div>
       <div class="top" style="margin-top:8px">
         <div class="sub" id="dErrSub"></div>
         <button class="sec" onclick="exportar('dErr','deposito_errores')">Descargar Excel</button>
@@ -2156,7 +2162,16 @@ function renderDeposito(){
   }
 
   // Errores del período
-  const errs = CART.errores.filter(r => pred(r.f) && (!SOLO() || !$('#dErrBod').value || r.b === $('#dErrBod').value));
+  const errsPeriodo = CART.errores.filter(r => pred(r.f) && (!SOLO() || !$('#dErrBod').value || r.b === $('#dErrBod').value));
+  // Filtro por día: lista solo los días que tienen errores, con cuántos hay y cuántos ya se quitaron
+  const selDia = $('#dErrDia'), diaPrev = selDia.value;
+  const porDia = {};
+  errsPeriodo.forEach(r => { const d = porDia[r.f] = porDia[r.f] || { n: 0, q: 0 }; d.n++; if (r.excl) d.q++; });
+  const diasErr = Object.keys(porDia).sort();
+  selDia.innerHTML = `<option value="">Todos los días (${errsPeriodo.length})</option>` + diasErr.map(f =>
+    `<option value="${esc(f)}">${esc(fechaLabel(f))} · ${porDia[f].n} ${porDia[f].n === 1 ? 'línea' : 'líneas'}${porDia[f].q ? ' (' + porDia[f].q + ' quitada' + (porDia[f].q > 1 ? 's' : '') + ')' : ''}</option>`).join('');
+  selDia.value = porDia[diaPrev] ? diaPrev : '';
+  const errs = selDia.value ? errsPeriodo.filter(r => r.f === selDia.value) : errsPeriodo;
   const cuentan = errs.filter(r => !r.excl);
   const cant = cuentan.reduce((t, r) => t + r.cant, 0), quit = errs.length - cuentan.length;
   const ajP = (CART.ajustes || []).filter(r => pred(r.f));
@@ -2176,6 +2191,19 @@ function renderDeposito(){
   $('#tDErr').innerHTML = tabla('dErr', ['Fecha armado','Bodeguista','Comprobante NC','Pedido','Cliente','Artículo','Cant.','Motivo','Fecha NC','Cuenta'], filasE,
     { txtCols: [0,1,2,3,4,5,7,8], html: [9], exportFilas: errs.map(r => [fechaLabel(r.f), nomBod(r.b), r.nc, r.orig, r.cliente, r.articulo, r.cant, r.motivo, fechaLabel(r.fnc), r.excl ? 'Quitado' : 'Cuenta']),
       estilo: (i, v, f, idx) => errs[idx] && errs[idx].excl ? 'color:#a0a8b4;text-decoration:line-through' : '' });
+}
+
+// Salta al día anterior (-1) o siguiente (+1) con errores; 0 = ver todos los días
+function errDiaMover(dir){
+  const sel = $('#dErrDia'); if (!sel) return;
+  const n = sel.options.length;
+  if (dir === 0) sel.selectedIndex = 0;
+  else if (n > 1) {
+    let i = sel.selectedIndex;
+    i = i <= 0 ? (dir > 0 ? 1 : n - 1) : i + dir;
+    sel.selectedIndex = Math.min(Math.max(i, 1), n - 1);
+  }
+  renderDeposito();
 }
 
 async function excluirError(linea, nc, excluir){
