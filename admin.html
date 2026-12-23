@@ -10,6 +10,19 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="/public/css/supervisor.css">
     <link rel="stylesheet" href="/public/css/campana.css">
+<style>
+.car-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
+.car-kpi{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:12px 14px}
+.car-kpi b{display:block;font-size:1.5rem;line-height:1.2}.car-kpi span{font-size:.75rem;opacity:.7}
+.car-tabs{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}
+.car-tabs button{background:transparent;border:1px solid rgba(255,255,255,.18);color:inherit;border-radius:999px;padding:7px 14px;cursor:pointer;font:inherit;font-size:.85rem}
+.car-tabs button.on{background:#2563eb;border-color:#2563eb;color:#fff}
+.car-nota{font-size:.75rem;opacity:.65}
+.car-sem{display:inline-block;min-width:54px;text-align:center;padding:2px 8px;border-radius:999px;font-weight:700;font-size:.8rem}
+.car-sem.verde{background:#16a34a33;color:#4ade80}.car-sem.amarillo{background:#eab30833;color:#facc15}.car-sem.rojo{background:#dc262633;color:#f87171}.car-sem.sin{background:#64748b33;color:#94a3b8}
+.car-in{width:70px;text-align:right}.car-fix{background:#eab30814}
+.car-tag{font-size:.65rem;background:#eab308;color:#222;border-radius:4px;padding:1px 5px;margin-left:6px;font-weight:700}
+</style>
 </head>
 <body>
 
@@ -539,6 +552,61 @@
             </div>
         </div>
     </div>
+    <!-- RETORNO DE CARTÓN -->
+    <div id="seccion-carton" class="vista-seccion">
+        <div class="card">
+            <div class="section-head">
+                <div class="section-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg>
+                </div>
+                <div>
+                    <h2 class="section-title">Retorno de cartón</h2>
+                    <p class="section-sub">Cajas que salen y cajas que vuelven, de toda la distribuidora, por chofer y día por día. Si algún dato está mal informado, se corrige acá (el sistema no se toca).</p>
+                </div>
+            </div>
+            <div class="busqueda" style="flex-wrap:wrap;">
+                <button type="button" class="btn-suave" onclick="cartonPeriodo('mes')">Este mes</button>
+                <button type="button" class="btn-suave" onclick="cartonPeriodo('mesAnterior')">Mes anterior</button>
+                <button type="button" class="btn-suave" onclick="cartonPeriodo('7')">7 días</button>
+                <input type="date" class="campo" id="carDesde" style="max-width:170px;" title="Desde">
+                <input type="date" class="campo" id="carHasta" style="max-width:170px;" title="Hasta">
+                <button type="button" onclick="cartonCargar()">Ver</button>
+                <button type="button" class="btn-suave" onclick="cartonExcel(this)">📥 Excel</button>
+            </div>
+            <div class="export-estado" id="carEstado"></div>
+            <div id="carResumen" class="car-kpis"></div>
+            <div class="car-tabs">
+                <button type="button" class="on" data-t="chof" onclick="cartonTab('chof')">Por chofer</button>
+                <button type="button" data-t="dia" onclick="cartonTab('dia')">Día por día</button>
+                <button type="button" data-t="edit" onclick="cartonTab('edit')">✏️ Corregir cajas</button>
+            </div>
+            <div id="carTabChof" class="table-wrap">
+                <table><thead><tr><th>Chofer</th><th class="num">Salieron</th><th class="num">Volvieron</th><th class="num">Faltan</th><th class="num">Retorno</th><th class="num">Días</th><th></th></tr></thead>
+                <tbody id="carTbChof"><tr><td colspan="7" class="empty-row">Cargando…</td></tr></tbody></table>
+            </div>
+            <div id="carTabDia" class="table-wrap" style="display:none;">
+                <table><thead><tr><th>Fecha</th><th class="num">Choferes</th><th class="num">Salieron</th><th class="num">Volvieron</th><th class="num">Faltan</th><th class="num">Retorno</th></tr></thead>
+                <tbody id="carTbDia"></tbody></table>
+            </div>
+            <div id="carTabEdit" style="display:none;">
+                <div class="busqueda" style="flex-wrap:wrap;">
+                    <select class="campo" id="carChofer" style="max-width:260px;" onchange="cartonDetalle()"><option value="">Elegí un chofer…</option></select>
+                    <span class="car-nota">Usa el período de arriba. Dejá un número vacío para usar el del sistema.</span>
+                </div>
+                <div class="busqueda" style="flex-wrap:wrap;" id="carAlta">
+                    <input type="date" class="campo" id="carNFecha" style="max-width:170px;" title="Fecha a agregar">
+                    <input type="number" min="0" class="campo" id="carNSalen" placeholder="Salieron" style="max-width:110px;">
+                    <input type="number" min="0" class="campo" id="carNVuelven" placeholder="Volvieron" style="max-width:110px;">
+                    <input type="text" class="campo" id="carNMotivo" placeholder="Motivo (opcional)" maxlength="200" style="max-width:240px;">
+                    <button type="button" onclick="cartonAgregar()">➕ Agregar día</button>
+                </div>
+                <div class="table-wrap">
+                    <table><thead><tr><th>Fecha</th><th class="num">Sistema (sal. / vuelv.)</th><th class="num">Salieron</th><th class="num">Volvieron</th><th class="num">Retorno</th><th>Motivo</th><th></th></tr></thead>
+                    <tbody id="carTbEdit"><tr><td colspan="7" class="empty-row">Elegí un chofer para ver y corregir sus días</td></tr></tbody></table>
+                </div>
+            </div>
+        </div>
+    </div>
     <!-- VENTA POR CAMIÓN -->
     <div id="seccion-venta" class="vista-seccion">
         <div class="card">
@@ -688,6 +756,10 @@
     <button type="button" class="nav-btn" id="btnRetornosDock" onclick="cambiarVistaAdmin('retornos', this)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
         Retornos
+    </button>
+    <button type="button" class="nav-btn" id="btnCartonDock" onclick="cambiarVistaAdmin('carton', this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg>
+        Cartón
     </button>
     <button type="button" class="nav-btn" id="btnJornadasDock" onclick="cambiarVistaAdmin('jornadas', this)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
