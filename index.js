@@ -22,6 +22,7 @@ require('./server/rutas/planificacion.js');
 require('./server/rutas/clientes.js');
 require('./server/rutas/reunion-semanal.js');
 require('./server/rutas/indicadores.js');
+require('./server/rutas/indicadores-chofer.js');
 
 app.listen(PORT, () => {
     console.log(`Servidor corriendo en el puerto ${PORT}`);

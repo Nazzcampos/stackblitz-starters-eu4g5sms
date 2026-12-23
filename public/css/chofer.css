@@ -729,3 +729,71 @@
         .topbar-inner:has(.user-chip.on) .topbar-right { flex: none; }
         .user-chip.on .avatar, .user-chip.on .user-meta { display: none; }
         .user-chip.on { padding: 0; background: none; border: 0; gap: 6px; }
+
+/* =====================================================================
+   Barra de navegación inferior FIJA (en lugar de la isla flotante) + módulo Indicadores
+   ===================================================================== */
+body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+.nav-island, .nav-island:hover {
+    left: 0; right: 0; bottom: 0; transform: none; width: 100%; max-width: none; gap: 0;
+    padding: 0 2px env(safe-area-inset-bottom); border-radius: 0; border: 0; border-top: 1px solid rgba(120, 150, 210, .22);
+    background: rgba(8, 14, 30, .96); box-shadow: 0 -6px 22px rgba(0, 0, 0, .4);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); justify-content: center;
+}
+.nav-island .nav-btn {
+    min-height: 52px; padding: 7px 0 6px; gap: 3px; border-radius: 0; background: transparent; box-shadow: none;
+    font-size: .6rem; font-weight: 600; letter-spacing: 0; color: #8da0c4; max-width: 150px; line-height: 1.1;
+    -webkit-tap-highlight-color: transparent;
+}
+.nav-island .nav-btn svg { width: 19px; height: 19px; transform: none; transition: color .15s; }
+.nav-island .nav-btn.active { background: transparent; box-shadow: none; color: #fff; }
+.nav-island .nav-btn.active svg { color: #60a5fa; transform: none; }
+.nav-island .nav-btn.active::before { display: block; content: ''; position: absolute; top: 0; left: 18%; right: 18%; width: auto; height: 3px; margin: 0; border-radius: 0 0 3px 3px; background: #60a5fa; box-shadow: 0 2px 10px rgba(96, 165, 250, .6); animation: none; }
+.nav-island .nav-btn:active { background: rgba(96, 165, 250, .1); }
+.nav-island .nav-btn.con-aviso::after { top: 5px; right: calc(50% - 16px); }
+.toast-wrap { bottom: calc(68px + env(safe-area-inset-bottom)); }
+@media (min-width: 820px) { .nav-island { width: 100%; } .nav-island .nav-btn { font-size: .72rem; } }
+
+/* Indicadores */
+.ind-tema { margin: 4px 0 12px; }
+.ind-tema span { display: inline-block; padding: 7px 14px; border-radius: 999px; font-size: .84rem; font-weight: 700; background: rgba(59, 130, 246, .16); box-shadow: inset 0 0 0 1px rgba(96, 165, 250, .4); }
+.ind-periodos { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }
+.ind-periodos::-webkit-scrollbar { display: none; }
+.ind-periodos button { width: auto; flex: 0 0 auto; margin: 0; min-height: 38px; padding: 8px 14px; font-size: .8rem; border-radius: 999px; background: rgba(255,255,255,.06); color: var(--muted); border: 1px solid var(--border); box-shadow: none; }
+.ind-periodos button.on { background: #1f5fc7; color: #fff; border-color: transparent; }
+.ind-fechas { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; margin-bottom: 10px; }
+.ind-fechas label { margin: 0 0 4px; font-size: .74rem; }
+.ind-fechas input { margin: 0; min-height: 44px; }
+.ind-fechas button { margin: 0; width: auto; min-height: 44px; padding: 0 18px; }
+.ind-hero { position: relative; width: 190px; height: 190px; margin: 8px auto 6px; }
+.ind-aro { width: 100%; height: 100%; display: block; }
+.ind-aro circle { fill: none; stroke-width: 10; }
+.ind-aro .fondo { stroke: rgba(255,255,255,.08); }
+.ind-aro .valor { stroke-linecap: round; transition: stroke-dasharray .6s ease; }
+.ind-hero.verde .valor { stroke: var(--ok); } .ind-hero.amarillo .valor { stroke: var(--warn); } .ind-hero.rojo .valor { stroke: var(--danger); } .ind-hero.sin .valor { stroke: var(--muted); }
+.ind-centro { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ind-pct { font-size: 2.3rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.ind-sub { margin-top: 6px; font-size: .74rem; color: var(--muted); font-weight: 600; }
+.ind-estado { width: fit-content; margin: 0 auto 14px; padding: 6px 14px; border-radius: 999px; font-size: .8rem; font-weight: 800; }
+.ind-estado.verde, .ind-chip.verde { background: rgba(52, 211, 153, .16); color: var(--ok); }
+.ind-estado.amarillo, .ind-chip.amarillo { background: rgba(251, 191, 36, .16); color: var(--warn); }
+.ind-estado.rojo, .ind-chip.rojo { background: rgba(251, 113, 133, .16); color: var(--danger); }
+.ind-estado.sin, .ind-chip.sin { background: rgba(255,255,255,.08); color: var(--muted); }
+.ind-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ind-tiles > div { padding: 12px 6px; text-align: center; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); }
+.ind-tiles b { display: block; font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ind-tiles span { font-size: .72rem; color: var(--muted); font-weight: 600; }
+.ind-msg { margin-top: 12px; padding: 11px 13px; border-radius: 12px; font-size: .86rem; line-height: 1.4; background: rgba(59, 130, 246, .12); border: 1px solid rgba(96, 165, 250, .3); }
+.ind-lista-t { margin: 18px 0 6px; font-weight: 800; font-size: .92rem; }
+.ind-lista-t small { color: var(--muted); font-weight: 600; font-size: .72rem; margin-left: 6px; }
+.ind-fila { display: grid; grid-template-columns: 44px 1fr auto 62px; gap: 8px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: .84rem; }
+.ind-fila:last-child { border-bottom: 0; }
+.ind-dia { font-weight: 700; font-variant-numeric: tabular-nums; }
+.ind-barra { height: 8px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; }
+.ind-barra i { display: block; height: 100%; border-radius: 6px; background: var(--muted); }
+.ind-barra i.verde { background: var(--ok); } .ind-barra i.amarillo { background: var(--warn); } .ind-barra i.rojo { background: var(--danger); }
+.ind-cajas { color: var(--muted); font-variant-numeric: tabular-nums; font-size: .78rem; }
+.ind-chip { padding: 4px 0; border-radius: 999px; text-align: center; font-weight: 800; font-size: .76rem; font-variant-numeric: tabular-nums; }
+.ind-nota { margin: 14px 0 0; font-size: .74rem; line-height: 1.45; color: var(--muted); }
+.ind-vacio { padding: 26px 10px; text-align: center; color: var(--muted); font-size: .9rem; line-height: 1.5; }
+@media (max-width: 370px) { .nav-island .nav-btn { font-size: .57rem; } }

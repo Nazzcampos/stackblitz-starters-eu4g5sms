@@ -315,12 +315,40 @@
             <button type="button" id="docsEnviar" onclick="docsEnviarMensual()" style="display:none;">📤 Enviar documentación del mes</button>
         </div>
     </div>
+    <!-- SECCIÓN 6: INDICADORES (retorno de cartón) -->
+    <div id="seccion-indicadores" class="vista-seccion">
+        <div class="card">
+            <div class="section-head">
+                <div class="section-icon">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                </div>
+                <div>
+                    <h3 class="section-title">Indicadores</h3>
+                    <p class="section-sub">Cómo venís con lo que mide Pepsico</p>
+                </div>
+            </div>
+            <div class="ind-tema"><span>📦 Retorno de cartón</span></div>
+            <div class="ind-periodos" id="indPeriodos">
+                <button type="button" class="on" data-p="mes" onclick="indPeriodo('mes')">Este mes</button>
+                <button type="button" data-p="ant" onclick="indPeriodo('ant')">Mes anterior</button>
+                <button type="button" data-p="7" onclick="indPeriodo('7')">7 días</button>
+                <button type="button" data-p="30" onclick="indPeriodo('30')">30 días</button>
+                <button type="button" data-p="fechas" onclick="indPeriodo('fechas')">Elegir fechas</button>
+            </div>
+            <div class="ind-fechas" id="indFechas" style="display:none;">
+                <div><label for="indDesde">Desde</label><input type="date" id="indDesde"></div>
+                <div><label for="indHasta">Hasta</label><input type="date" id="indHasta"></div>
+                <button type="button" onclick="indCargar()">Ver</button>
+            </div>
+            <div id="indCuerpo"><div class="ord-banner">Cargando…</div></div>
+        </div>
+    </div>
 </main>
 
 <div class="toast-wrap" id="toastWrap"></div>
 <div class="aviso-wrap" id="avisoWrap"></div>
 
-<!-- DOCK DE NAVEGACIÓN (5 SOLAPAS) -->
+<!-- BARRA DE NAVEGACIÓN INFERIOR FIJA (6 SOLAPAS) -->
 <nav class="nav-island" id="navIsland">
     <button type="button" class="nav-btn active" onclick="cambiarVista('checklist', this)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
@@ -341,6 +369,10 @@
     <button type="button" class="nav-btn" onclick="cambiarVista('docs', this)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="15" y2="17"/></svg>
         Docs
+    </button>
+    <button type="button" class="nav-btn" onclick="cambiarVista('indicadores', this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        Indicadores
     </button>
 </nav>
 

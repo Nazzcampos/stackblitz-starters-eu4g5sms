@@ -1,4 +1,4 @@
-let choferActual = "";
+    let choferActual = "";
     let clientesPorId = {};
 
     // ---------- Sesión: el token se guarda en el dispositivo y viaja en cada pedido ----------
@@ -390,6 +390,9 @@ let choferActual = "";
         } else if (vista === 'docs') {
             document.getElementById('seccion-docs').classList.add('active');
             docsAbrir();
+        } else if (vista === 'indicadores') {
+            document.getElementById('seccion-indicadores').classList.add('active');
+            indicadoresAbrir();
         }
         if (vista !== 'orden') ordenGuardarYa();
         btn.classList.add('active');
@@ -2127,6 +2130,75 @@ let choferActual = "";
     }
 
     // ---- Pantalla Documentación ----
+    // ---------- Indicadores: retorno de cartón ----------
+    const ind = { per: 'mes', cargando: false };
+    const indIso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    function indRango(per) {
+        const hoy = new Date(), y = hoy.getFullYear(), m = hoy.getMonth();
+        if (per === 'ant') return [indIso(new Date(y, m - 1, 1)), indIso(new Date(y, m, 0))];
+        if (per === '7') return [indIso(new Date(y, m, hoy.getDate() - 6)), indIso(hoy)];
+        if (per === '30') return [indIso(new Date(y, m, hoy.getDate() - 29)), indIso(hoy)];
+        return [indIso(new Date(y, m, 1)), indIso(hoy)];
+    }
+    function indicadoresAbrir() { indCargar(); }
+    function indPeriodo(per) {
+        ind.per = per;
+        document.querySelectorAll('#indPeriodos button').forEach(b => b.classList.toggle('on', b.dataset.p === per));
+        document.getElementById('indFechas').style.display = per === 'fechas' ? '' : 'none';
+        if (per === 'fechas') {
+            const [d, h] = indRango('mes');
+            const di = document.getElementById('indDesde'), hi = document.getElementById('indHasta');
+            if (!di.value) di.value = d;
+            if (!hi.value) hi.value = h;
+        }
+        indCargar();
+    }
+    async function indCargar() {
+        const cuerpo = document.getElementById('indCuerpo');
+        let desde, hasta;
+        if (ind.per === 'fechas') { desde = document.getElementById('indDesde').value; hasta = document.getElementById('indHasta').value; }
+        else [desde, hasta] = indRango(ind.per);
+        if (!desde || !hasta) { cuerpo.innerHTML = '<div class="ord-banner">Elegí las dos fechas.</div>'; return; }
+        const token = ++ind.cargando;
+        cuerpo.innerHTML = '<div class="ord-banner">Cargando…</div>';
+        try {
+            const r = await apiFetch('/api/chofer/indicadores/carton?desde=' + desde + '&hasta=' + hasta);
+            const d = await r.json();
+            if (token !== ind.cargando) return;
+            if (!r.ok) throw new Error(d.error || 'Error');
+            cuerpo.innerHTML = indHtml(d);
+        } catch (e) {
+            if (token !== ind.cargando) return;
+            cuerpo.innerHTML = '<div class="ord-banner err">No se pudo cargar el indicador. Probá de nuevo.</div>';
+        }
+    }
+    const indPct = n => (n === null || n === undefined) ? '—' : Number(n).toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+    const indNum = n => Number(n).toLocaleString('es-AR');
+    function indHtml(d) {
+        if (!d.salen && !d.dias.length) {
+            return '<div class="ind-vacio">No hay cartón registrado para vos en este período.<br><small>Se carga cuando sale el camión y cuando liquidás.</small></div>';
+        }
+        const estado = d.estado, texto = { verde: 'En meta', amarillo: 'Casi en meta', rojo: 'Por debajo', sin: 'Sin datos' }[estado];
+        const largo = 2 * Math.PI * 52, lleno = Math.min(100, Math.max(0, d.pct || 0)) / 100 * largo;
+        const msg = estado === 'verde' ? '¡Llegaste a la meta de ' + d.metas.verde + '%! Seguí así.'
+            : d.paraMeta ? 'Te faltan <b>' + indNum(d.paraMeta) + '</b> cajas por devolver para llegar al ' + d.metas.verde + '%.' : '';
+        const filas = d.dias.slice().reverse().map(x => {
+            const e = x.pct === null ? 'sin' : x.pct >= d.metas.verde ? 'verde' : x.pct >= d.metas.amarillo ? 'amarillo' : 'rojo';
+            return '<div class="ind-fila"><div class="ind-dia">' + formatoFecha(x.fecha).slice(0, 5) + '</div>' +
+                '<div class="ind-barra"><i class="' + e + '" style="width:' + Math.min(100, x.pct || 0) + '%"></i></div>' +
+                '<div class="ind-cajas">' + indNum(x.vuelven) + ' / ' + indNum(x.salen) + '</div>' +
+                '<div class="ind-chip ' + e + '">' + indPct(x.pct) + '</div></div>';
+        }).join('');
+        return '<div class="ind-hero ' + estado + '">' +
+            '<svg class="ind-aro" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" class="fondo"/><circle cx="60" cy="60" r="52" class="valor" stroke-dasharray="' + lleno.toFixed(1) + ' ' + largo.toFixed(1) + '" transform="rotate(-90 60 60)"/></svg>' +
+            '<div class="ind-centro"><div class="ind-pct">' + indPct(d.pct) + '</div><div class="ind-sub">retorno de cartón</div></div></div>' +
+            '<div class="ind-estado ' + estado + '">' + texto + ' · meta ' + d.metas.verde + '%</div>' +
+            '<div class="ind-tiles"><div><b>' + indNum(d.salen) + '</b><span>Salieron</span></div><div><b>' + indNum(d.vuelven) + '</b><span>Volvieron</span></div><div><b>' + indNum(d.faltan) + '</b><span>Faltan</span></div></div>' +
+            (msg ? '<div class="ind-msg">' + msg + '</div>' : '') +
+            '<div class="ind-lista-t">Día por día <small>volvieron / salieron</small></div><div class="ind-lista">' + (filas || '<div class="ind-vacio">Sin movimientos.</div>') + '</div>' +
+            '<p class="ind-nota">Retorno = cajas que volvieron ÷ cajas que salieron. Las cajas que vuelven se anotan al liquidar, por eso el último día puede figurar incompleto hasta que liquides.</p>';
+    }
+
     async function docsAbrir() {
         const estado = document.getElementById('docsEstadoMes');
         try {
@@ -2381,3 +2453,4 @@ let choferActual = "";
         } catch (e) { /* sin conexión: queda "sin iniciar" y se puede reintentar */ }
     }
     function jornadaReset() { checklistHoy = null; jornada = null; clearInterval(jornadaReloj); jornadaPintar(); }
+
