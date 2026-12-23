@@ -1,6 +1,7 @@
 // Indicadores del chofer (los que mide Pepsico y la distribuidora). Por ahora: RETORNO DE CARTÓN.
 // En Gescom el cartón se anota con un artículo ("Caja de Cartón Recuperada Buen Estado") en dos remitos a nombre del chofer:
-//   REME = cajas que SALEN con el camión   ·   REMI = cajas que VUELVEN al liquidar
+//   REMI = cajas que SALEN con el camión   ·   REME = cajas que VUELVEN al liquidar
+//   (confirmado con el informe de Pepsico: Avaca Héctor, mes anterior: 724 cajas salieron, 714 volvieron = 98,6 %)
 // Retorno % = cajas que volvieron / cajas que salieron. Todo es de solo lectura (Gescom).
 const { app, pool } = require('../core.js');
 const { requireChofer } = require('../auth.js');
@@ -8,8 +9,8 @@ const { hoyArgentina, fechaValida } = require('./documentacion.js');
 const { filtroAnuladas } = require('./deposito.js');
 
 const ITEM_CARTON = process.env.CARTON_ITEM_CODIGO || '1100000130';
-const TIPO_SALEN = process.env.CARTON_TIPO_SALEN || 'REME';
-const TIPO_VUELVEN = process.env.CARTON_TIPO_VUELVEN || 'REMI';
+const TIPO_SALEN = process.env.CARTON_TIPO_SALEN || 'REMI';
+const TIPO_VUELVEN = process.env.CARTON_TIPO_VUELVEN || 'REME';
 // Semáforo como el informe de Pepsico: verde desde la meta, amarillo desde el mínimo, rojo por debajo
 const META_VERDE = Number(process.env.CARTON_META_VERDE) || 90;
 const META_AMARILLO = Number(process.env.CARTON_META_AMARILLO) || 80;
