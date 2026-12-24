@@ -175,3 +175,9 @@ Lista de faltantes: filtros por vendedor y día de visita (Lu a Vi), agrupada po
 - Tabla propia `flota_carton_ajuste` (fecha, chofer, salen, vuelven, motivo, editado_por): se crea sola. Gescom no se modifica nunca.
   Una corrección reemplaza el valor del sistema para ese chofer y día; si un número queda vacío se usa el del sistema. Se aplica también en la app del chofer (Indicadores).
 - `admin.html` (solapa "Cartón", sección `#seccion-carton`) y `public/js/supervisor.js` (bloque "RETORNO DE CARTÓN": `iniciarCarton`, `cartonCargar`, `cartonDetalle`, `cartonGuardar`, `cartonQuitar`, `cartonAgregar`, `cartonExcel`).
+
+## Ajustes de stock (gestion.html, rol Administración)
+- Solapa "Ajustes de stock" (`#vAjustes`, `cargarAjustes`, `renderAjustes`, `ajDetalle`) y ruta `GET /api/administracion/ajustes-stock` en `server/rutas/clientes.js` (`controlAdministracion`).
+- Lee `stock_movimiento` de Gescom (solo lectura), detecta solo las columnas (motivo, cantidad_diferencia, item_codigo, fecha_creacion, depósito, usuario, observación) y filtra por motivo ("Ajuste de stock" por defecto; el selector lista los motivos del período).
+- Cruce: cada ajuste busca otro de igual cantidad y signo opuesto (mismo artículo y depósito, hasta N días antes/después). Estados: Compensado / Parcial / Sin compensar (posible error). Si los que quedan sin par suman 0 se marcan "compensados en conjunto".
+- `?diagnostico=1` devuelve columnas y 5 filas de muestra para ver la estructura de la tabla.

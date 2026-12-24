@@ -2008,6 +2008,146 @@ app.get('/api/administracion/reposicion/movimientos', controlAdministracion, asy
 });
 
 // =====================================================================
+//  AJUSTES DE STOCK (Administración): lee los movimientos de Gescom (tabla stock_movimiento), filtra los de motivo "Ajuste de stock"
+//  y cruza cada ajuste con uno opuesto de la misma cantidad (mismo artículo y depósito) para saber si se compensó más adelante
+//  (o antes). Un faltante de 220 que nunca tuvo un sobrante de 220 queda como "Sin compensar": posible error de ajuste.
+//  Gescom es de solo lectura: acá no se modifica nada.
+// =====================================================================
+let nombresDepAj = null;
+async function nombresDepositosAj() {
+    if (nombresDepAj) return nombresDepAj;
+    nombresDepAj = new Map();
+    try {
+        const c = (await pool.query(`SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'deposito'`)).rows.map(x => x.column_name);
+        const nom = c.find(x => /^(nombre|descripcion)$/i.test(x));
+        const claves = ['id', 'codigo'].filter(x => c.includes(x));
+        if (nom && claves.length) {
+            const r = await pool.query(`SELECT ${claves.map(k => `${qi(k)}::text AS ${k}`).join(', ')}, ${qi(nom)}::text AS nombre FROM deposito`);
+            r.rows.forEach(x => claves.forEach(k => { if (x[k] != null) nombresDepAj.set(String(x[k]), x.nombre); }));
+        }
+    } catch (e) { /* sin nombres: se muestra el código */ }
+    return nombresDepAj;
+}
+const diasEntre = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86400000);
+
+app.get('/api/administracion/ajustes-stock', controlAdministracion, async (req, res) => {
+    try {
+        if (!colsMovStock) {
+            const r = await pool.query(`SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'stock_movimiento'`);
+            colsMovStock = r.rows;
+        }
+        const nom = colsMovStock.map(c => c.column_name);
+        if (!nom.length) throw new Error('Gescom no tiene la tabla stock_movimiento en esta conexión.');
+        const textos = colsMovStock.filter(c => TEXTOS.test(c.data_type)).map(c => c.column_name);
+        const motivos = textos.filter(c => /motivo/i.test(c));
+        const motivoCol = motivos.find(c => !/(codigo|_id)$/i.test(c)) || motivos[0];
+        const cantCol = nom.includes('cantidad_diferencia') ? 'cantidad_diferencia' : nom.find(c => /^cantidad/i.test(c));
+        const itemCol = nom.includes('item_codigo') ? 'item_codigo' : nom.find(c => /item.*codigo|codigo.*item/i.test(c));
+        const fchCol = nom.includes('fecha_creacion') ? 'fecha_creacion' : nom.find(c => /^fecha/i.test(c));
+        if (req.query.diagnostico === '1' || !motivoCol || !cantCol || !itemCol || !fchCol) {
+            const m = await pool.query(`SELECT * FROM stock_movimiento ORDER BY 1 DESC LIMIT 5`);
+            return res.json({ diagnostico: true, columnas: colsMovStock, detectado: { motivoCol, cantCol, itemCol, fchCol }, muestra: m.rows });
+        }
+        const depCol = (nom.includes('sector_nombre') ? 'sector_nombre' : null) || nom.find(c => /^deposito.*(nombre|descripcion)$/i.test(c)) || nom.find(c => /^deposito(_id|_codigo)?$/i.test(c)) || nom.find(c => /deposito/i.test(c) && !/(origen|destino)/i.test(c)) || (nom.includes('sector_codigo') ? 'sector_codigo' : null);
+        const usuCol = (nom.includes('usuario_creador') ? 'usuario_creador' : null) || nom.find(c => /^usuario(_nombre)?$/i.test(c)) || nom.find(c => /(usuario|creado_por|user)/i.test(c)) || null;
+        const obsCol = textos.find(c => /(observ|coment|detalle|nota|descrip)/i.test(c) && c !== motivoCol) || (nom.includes('tipo_movimiento') ? 'tipo_movimiento' : null);
+        const idCol = nom.includes('id') ? 'id' : null;
+        const tenantOk = nom.includes('tenant_id');
+
+        const hoy = hoyAR();
+        const hasta = fechaValida(req.query.hasta) ? req.query.hasta : hoy;
+        const desde = fechaValida(req.query.desde) ? req.query.desde : hasta.slice(0, 8) + '01';
+        if (desde > hasta) return res.status(400).json({ error: 'La fecha "desde" es posterior a "hasta"' });
+        if (diasEntre(desde, hasta) > 400) return res.status(400).json({ error: 'El período no puede superar 13 meses' });
+        const ventana = Math.min(Math.max(parseInt(req.query.ventana, 10) || 60, 0), 365);
+        const motivoTxt = String(req.query.motivo == null ? 'ajuste de stock' : req.query.motivo).trim().slice(0, 80);
+        const todosMotivos = motivoTxt === '' || motivoTxt === '__todos__';
+        const cruceTodos = req.query.cruce === 'todos';
+        const ext1 = new Date(Date.parse(desde + 'T12:00:00Z') - ventana * 86400000).toISOString().slice(0, 10);
+        const ext2 = new Date(Math.min(Date.parse(hasta + 'T12:00:00Z') + ventana * 86400000, Date.parse(hoy + 'T12:00:00Z'))).toISOString().slice(0, 10);
+
+        const P = [ext1, ext2, desde, hasta];
+        const ten = tenantOk ? (P.push(TENANT), ` AND m.tenant_id = $${P.length}`) : '';
+        let esMot = 'TRUE';
+        if (!todosMotivos) { P.push('%' + motivoTxt.replace(/[%_\\]/g, '\\$&') + '%'); esMot = `m.${qi(motivoCol)} ILIKE $${P.length}`; }
+        const F = `m.${qi(fchCol)}::date`;
+        const sel = `m.${qi(itemCol)}::text AS item, m.${qi(cantCol)}::float AS cant, ${F}::text AS dia, m.${qi(motivoCol)}::text AS motivo, (${esMot}) AS es,
+            ${depCol ? `m.${qi(depCol)}::text` : `NULL::text`} AS dep, ${usuCol ? `m.${qi(usuCol)}::text` : `NULL::text`} AS usuario,
+            ${obsCol ? `m.${qi(obsCol)}::text` : `NULL::text`} AS obs, ${idCol ? `m.${qi(idCol)}::text` : `NULL::text`} AS mid`;
+        const sql = `SELECT ${sel} FROM stock_movimiento m
+            WHERE ${F} BETWEEN $1::date AND $2::date AND m.${qi(cantCol)} <> 0${ten}
+              AND m.${qi(itemCol)} IN (SELECT m2.${qi(itemCol)} FROM stock_movimiento m2 WHERE m2.${qi(fchCol)}::date BETWEEN $3::date AND $4::date
+                    ${tenantOk ? `AND m2.tenant_id = $5` : ''} ${todosMotivos ? '' : `AND m2.${qi(motivoCol)} ILIKE $${P.length}`})
+              ${cruceTodos || todosMotivos ? '' : `AND (${esMot})`}
+            ORDER BY 3, 9 NULLS LAST LIMIT 40001`;
+        const r = await pool.query(sql, P);
+        if (r.rows.length > 40000) return res.status(400).json({ error: 'Hay demasiados movimientos en ese período. Acortá las fechas.' });
+
+        // Motivos disponibles en el período (para el selector)
+        const pm = [desde, hasta]; const tm = tenantOk ? (pm.push(TENANT), ' AND m.tenant_id = $3') : '';
+        const mv = await pool.query(`SELECT m.${qi(motivoCol)}::text AS motivo, COUNT(*)::int AS n FROM stock_movimiento m WHERE ${F} BETWEEN $1::date AND $2::date${tm} GROUP BY 1 ORDER BY 2 DESC LIMIT 60`, pm);
+        const nombresDep = depCol ? await nombresDepositosAj() : new Map();
+
+        // Agrupa por artículo y depósito, y busca para cada movimiento uno opuesto de igual cantidad (el más cercano en fechas)
+        const grupos = new Map();
+        r.rows.forEach(x => {
+            const k = x.item + '|' + (x.dep || '');
+            if (!grupos.has(k)) grupos.set(k, []);
+            grupos.get(k).push({ item: x.item, dep: x.dep, dia: x.dia, cant: Math.round(x.cant * 1000) / 1000, motivo: x.motivo, es: x.es, usuario: x.usuario, obs: x.obs, par: null, grupoCero: false });
+        });
+        const dentro = e => e.dia >= desde && e.dia <= hasta;
+        const salida = [];
+        grupos.forEach(evs => {
+            const cand = evs.filter(e => e.es || cruceTodos || todosMotivos);
+            cand.forEach(e => {
+                if (e.par) return;
+                let mejor = null, dist = Infinity;
+                cand.forEach(o => {
+                    if (o === e || o.par || Math.abs(o.cant + e.cant) > 1e-6) return;
+                    const d = Math.abs(diasEntre(e.dia, o.dia));
+                    if (d < dist) { dist = d; mejor = o; }
+                });
+                if (mejor) { e.par = mejor; mejor.par = e; }
+            });
+            const sinPar = cand.filter(e => !e.par);
+            const total = sinPar.reduce((t, e) => t + e.cant, 0);
+            if (sinPar.length > 1 && Math.abs(total) < 1e-6) sinPar.forEach(e => { e.grupoCero = true; });
+            const propios = evs.filter(e => e.es && dentro(e));
+            if (!propios.length) return;
+            const ok = e => !!e.par || e.grupoCero;
+            const sin = propios.filter(e => !ok(e));
+            const falt = propios.filter(e => e.cant < 0).reduce((t, e) => t + e.cant, 0), sobr = propios.filter(e => e.cant > 0).reduce((t, e) => t + e.cant, 0);
+            salida.push({
+                codigo: propios[0].item, dep: propios[0].dep ? (nombresDep.get(String(propios[0].dep)) || propios[0].dep) : '',
+                faltante: Math.round(falt * 1000) / 1000, sobrante: Math.round(sobr * 1000) / 1000, neto: Math.round((falt + sobr) * 1000) / 1000,
+                movimientos: propios.length, sinCompensar: sin.length, sinCompensarUnid: Math.round(sin.reduce((t, e) => t + e.cant, 0) * 1000) / 1000,
+                ultima: propios[propios.length - 1].dia,
+                estado: sin.length === 0 ? 'ok' : (sin.length === propios.length ? 'sin' : 'parcial'),
+                detalle: propios.map(e => ({
+                    fecha: e.dia, cantidad: e.cant, motivo: e.motivo || '', usuario: e.usuario || '', obs: e.obs || '',
+                    estado: e.par ? 'par' : (e.grupoCero ? 'conjunto' : 'sin'),
+                    contraFecha: e.par ? e.par.dia : null, contraMotivo: e.par && !e.par.es ? (e.par.motivo || '') : ''
+                }))
+            });
+        });
+        const codigos = [...new Set(salida.map(x => x.codigo))];
+        const desc = new Map();
+        if (codigos.length) (await pool.query(`SELECT DISTINCT ON (codigo) codigo::text AS codigo, descripcion FROM item WHERE tenant_id = $1 AND codigo::text = ANY($2::text[])`, [TENANT, codigos])).rows.forEach(x => desc.set(x.codigo, x.descripcion));
+        salida.forEach(x => { x.descripcion = desc.get(x.codigo) || ''; });
+        const orden = { sin: 0, parcial: 1, ok: 2 };
+        salida.sort((a, b) => orden[a.estado] - orden[b.estado] || Math.abs(b.sinCompensarUnid) - Math.abs(a.sinCompensarUnid) || a.codigo.localeCompare(b.codigo));
+        res.json({
+            desde, hasta, ventana, motivo: todosMotivos ? '' : motivoTxt, cruce: cruceTodos ? 'todos' : 'ajustes',
+            motivos: mv.rows, columnas: { depCol, usuCol, obsCol }, filas: salida,
+            resumen: { articulos: salida.length, sin: salida.filter(x => x.estado === 'sin').length, parcial: salida.filter(x => x.estado === 'parcial').length, ok: salida.filter(x => x.estado === 'ok').length }
+        });
+    } catch (err) {
+        console.error('❌ [clientes] Error en ajustes de stock:', err.message);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// =====================================================================
 //  FRECUENCIA DE VISITA (pestaña "Frecuencia"): el vendedor (o el supervisor) revisa con qué frecuencia visita a cada cliente
 //  de su ruta: Semanal, Quincenal (Cada2Semanas) o Mensual (Cada4Semanas), el día y la fecha de primera visita (el "ancla"
 //  que usa Gescom para saber qué semana toca). Lo que se cambia se guarda en clientes_frecuencia (Gescom no se toca) y el
