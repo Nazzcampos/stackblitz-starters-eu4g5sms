@@ -1420,6 +1420,16 @@ let puntosCrudos = {};                // vehículo -> [{ lat, lon, t }] de hoy, 
 let choferDeVeh = {};
 let paradasDeVeh = {};
 let clientesMapa = null, clientesMapaT = 0;
+// Los clientes del día se piden una vez, apenas abre el panel, y se renuevan cada 5 min sin hacer esperar: al tocar un camión ya están
+let clientesMapaEnCurso = null;
+function cargarClientesMapa() {
+    if (clientesMapa && Date.now() - clientesMapaT <= 5 * 60 * 1000) return Promise.resolve();
+    if (clientesMapaEnCurso) return clientesMapaEnCurso;
+    clientesMapaEnCurso = adminFetch('/api/admin/mapa-clientes').then(async r => {
+        if (r.ok) { clientesMapa = await r.json(); clientesMapaT = Date.now(); }
+    }).finally(() => { clientesMapaEnCurso = null; });
+    return clientesMapaEnCurso;
+}
 const capaClientes = L.layerGroup();
 
 const clavePersona = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
@@ -1445,6 +1455,22 @@ const ResumenMapa = L.Control.extend({
     }
 });
 const resumenMapa = new ResumenMapa().addTo(map);
+
+// Agrandar el mapa a pantalla completa (útil en el celular); se cierra con el botón o con Esc
+function alternarMapaGrande() {
+    const w = document.getElementById('mapaWrap');
+    // Las tarjetas tienen efectos que atan la pantalla completa a su propio tamaño: al agrandar, el mapa se pasa al <body>
+    if (!w.classList.contains('grande')) { w._lugar = document.createComment('mapa'); w.parentNode.insertBefore(w._lugar, w); document.body.appendChild(w); }
+    else if (w._lugar) { w._lugar.parentNode.insertBefore(w, w._lugar); w._lugar.remove(); w._lugar = null; }
+    const on = w.classList.toggle('grande');
+    document.body.classList.toggle('mapa-grande', on);
+    const b = document.querySelector('[aria-label="Agrandar el mapa"]');
+    if (b) b.textContent = on ? '⛶ Achicar' : '⛶ Agrandar';
+    setTimeout(() => { map.invalidateSize(); }, 150);
+}
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.getElementById('mapaWrap').classList.contains('grande')) alternarMapaGrande();
+});
 
 // Limpia el recorrido: saca saltos imposibles (posiciones falsas a muchos km) y los picos de ida y vuelta.
 // Si 3 puntos seguidos coinciden entre sí se aceptan como reales (el camión sí estuvo ahí).
@@ -1525,11 +1551,7 @@ async function pintarClientes(veh) {
     capaClientes.clearLayers();
     if (!veh) { resumenMapa.poner(''); return; }
     try {
-        if (!clientesMapa || Date.now() - clientesMapaT > 5 * 60 * 1000) {
-            const r = await adminFetch('/api/admin/mapa-clientes');
-            clientesMapa = r.ok ? await r.json() : (clientesMapa || []);
-            clientesMapaT = Date.now();
-        }
+        await cargarClientesMapa();
     } catch (e) { clientesMapa = clientesMapa || []; }
     if (vehSel !== veh) return; // se tocó otro camión mientras cargaba
     capaClientes.clearLayers();
@@ -1794,6 +1816,8 @@ arrancarCampana();
 
 cargarDatos();
 setInterval(cargarDatos, 10000);
+setTimeout(() => { try { cargarClientesMapa().catch(() => {}); } catch (e) {} }, 800);
+setInterval(() => { try { clientesMapaT = 0; cargarClientesMapa().catch(() => {}); } catch (e) {} }, 4 * 60 * 1000);
 setTimeout(() => { try { cargarDocs(); } catch (e) {} }, 1500);
 
 // Cabecera: saludo según la hora + fecha de hoy

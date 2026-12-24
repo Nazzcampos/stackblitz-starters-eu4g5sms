@@ -185,8 +185,12 @@
                         <h2 class="section-title">Recorrido y ubicación en tiempo real</h2>
                         <p class="section-sub">Posición actual y trazo de cada vehículo</p>
                     </div>
+                    <button type="button" class="btn-suave" style="margin-left:auto;" onclick="alternarMapaGrande()" aria-label="Agrandar el mapa">⛶ Agrandar</button>
                 </div>
-                <div id="map"></div>
+                <div id="mapaWrap">
+                    <button type="button" id="btnMapaCerrar" onclick="alternarMapaGrande()" aria-label="Cerrar pantalla completa">✕ Cerrar</button>
+                    <div id="map"></div>
+                </div>
             </div>
             <div class="card">
                 <div class="section-head">

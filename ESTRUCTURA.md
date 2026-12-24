@@ -181,3 +181,10 @@ Lista de faltantes: filtros por vendedor y día de visita (Lu a Vi), agrupada po
 - Lee `stock_movimiento` de Gescom (solo lectura), detecta solo las columnas (motivo, cantidad_diferencia, item_codigo, fecha_creacion, depósito, usuario, observación) y filtra por motivo ("Ajuste de stock" por defecto; el selector lista los motivos del período).
 - Cruce: cada ajuste busca otro de igual cantidad y signo opuesto (mismo artículo y depósito, hasta N días antes/después). Estados: Compensado / Parcial / Sin compensar (posible error). Si los que quedan sin par suman 0 se marcan "compensados en conjunto".
 - `?diagnostico=1` devuelve columnas y 5 filas de muestra para ver la estructura de la tabla.
+
+## Mapa del supervisor: clientes del día más rápidos
+- `server/rutas/gps-y-checklist.js`: `/api/admin/mapa-clientes` ahora se arma en segundo plano (a los 20 s de arrancar y cada 4 min), con una sola consulta compartida y filtro de fecha por rango; responde al instante desde la memoria. Acepta `?chofer=`.
+- `public/js/supervisor.js`: `cargarClientesMapa()` pide la lista apenas abre el panel y la renueva cada 4 min, así al tocar un camión ya está cargada.
+
+## Mapa de flota a pantalla completa
+- `admin.html`: botón "⛶ Agrandar" en la tarjeta del mapa y `#mapaWrap` (con botón "✕ Cerrar"); `public/css/supervisor.css` (bloque "Mapa de flota a pantalla completa"); `public/js/supervisor.js` `alternarMapaGrande()` (pasa el mapa al body, Esc también cierra).
